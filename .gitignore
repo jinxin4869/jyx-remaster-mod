@@ -1,0 +1,38 @@
+# Build artifacts
+bin/
+obj/
+*.user
+*.suo
+*.pdb
+*.mdb
+
+# Strictly exclude game binaries, runtime libraries, and copyrighted game assets
+*.exe
+*.dll
+*.assets
+*.resource
+*.resS
+*.manifest
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.bmp
+*.tga
+*.ogg
+*.mp3
+*.wav
+*.pth
+*.safetensors
+*.onnx
+
+# Local game/mod working folders
+Mod/
+BepInEx/
+extracted/
+models/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
