@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -13,6 +14,9 @@ namespace JyxRemasterMod.Patches
         private static readonly FieldInfo AttackResultHpField = AccessTools.Field(typeof(AttackResult), nameof(AttackResult.Hp));
         private static readonly FieldInfo AttackResultMpField = AccessTools.Field(typeof(AttackResult), nameof(AttackResult.Mp));
         private static readonly FieldInfo AttackResultCostBallField = AccessTools.Field(typeof(AttackResult), nameof(AttackResult.costBall));
+        private static readonly FieldInfo RoleDingliField = AccessTools.Field(typeof(Role), nameof(Role.dingli));
+        private static readonly MethodInfo BattleSpriteGetRoleMethod = AccessTools.PropertyGetter(typeof(BattleSprite), nameof(BattleSprite.Role));
+        private static readonly MethodInfo ApplyMpDrainDingliScaleMethod = AccessTools.Method(typeof(CombatBugFixPatches), nameof(ApplyMpDrainDingliScale));
 
         [HarmonyTranspiler]
         [HarmonyPatch(nameof(AttackLogic.Attack))]
@@ -21,6 +25,7 @@ namespace JyxRemasterMod.Patches
             List<CodeInstruction> codes = new List<CodeInstruction>(instructions);
             int zuoyouFixes = 0;
             int popupFixes = 0;
+            int mpDrainFixes = 0;
 
             for (int i = 0; i < codes.Count; i++)
             {
@@ -52,17 +57,55 @@ namespace JyxRemasterMod.Patches
                         popupFixes++;
                     }
                 }
+
+                // [A6] Fix MP-drain integer division: baseAmount * (2 - target.Role.dingli / 100)
+                // Pattern (8 ops): ldc.i4.2, ldarg.2, callvirt get_Role, ldfld dingli, ldc.i4.s 100, div, sub, mul
+                if (Plugin.OverrideConfig.FixMpDrainDingliDivision.Value
+                    && i + 7 < codes.Count
+                    && codes[i].opcode == OpCodes.Ldc_I4_2
+                    && codes[i + 1].opcode == OpCodes.Ldarg_2
+                    && codes[i + 2].opcode == OpCodes.Callvirt
+                    && Equals(codes[i + 2].operand, BattleSpriteGetRoleMethod)
+                    && codes[i + 3].opcode == OpCodes.Ldfld
+                    && Equals(codes[i + 3].operand, RoleDingliField)
+                    && IsLdcI4Value(codes[i + 4], 100)
+                    && codes[i + 5].opcode == OpCodes.Div
+                    && codes[i + 6].opcode == OpCodes.Sub
+                    && codes[i + 7].opcode == OpCodes.Mul)
+                {
+                    List<Label> preservedLabels = new List<Label>(codes[i].labels);
+                    codes[i] = new CodeInstruction(OpCodes.Ldarg_2) { labels = preservedLabels };
+                    codes[i + 1] = new CodeInstruction(OpCodes.Callvirt, BattleSpriteGetRoleMethod);
+                    codes[i + 2] = new CodeInstruction(OpCodes.Ldfld, RoleDingliField);
+                    codes[i + 3] = new CodeInstruction(OpCodes.Call, ApplyMpDrainDingliScaleMethod);
+                    codes[i + 4] = new CodeInstruction(OpCodes.Nop);
+                    codes[i + 5] = new CodeInstruction(OpCodes.Nop);
+                    codes[i + 6] = new CodeInstruction(OpCodes.Nop);
+                    codes[i + 7] = new CodeInstruction(OpCodes.Nop);
+                    mpDrainFixes++;
+                }
             }
 
             if (Plugin.OverrideConfig.VerboseLogging.Value)
             {
                 Plugin.Log.LogInfo(string.Format(
-                    "[CombatBugFix] AttackLogic.Attack patched: ZuoyouHubo={0}, PopupFixes={1}",
+                    "[CombatBugFix] AttackLogic.Attack patched: ZuoyouHubo={0}, PopupFixes={1}, MpDrainDiv={2}",
                     zuoyouFixes,
-                    popupFixes));
+                    popupFixes,
+                    mpDrainFixes));
             }
 
             return codes;
+        }
+
+        private static int ApplyMpDrainDingliScale(int baseAmount, int targetDingli)
+        {
+            double factor = 2.0 - (double)targetDingli / 100.0;
+            if (factor < 0.2)
+            {
+                factor = 0.2;
+            }
+            return (int)Math.Round(baseAmount * factor);
         }
 
         [HarmonyTranspiler]

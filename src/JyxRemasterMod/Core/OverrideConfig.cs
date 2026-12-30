@@ -19,6 +19,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> FixCombatPopupAndDialogTypos { get; }
         public ConfigEntry<bool> FixDefenderYishirenTalent { get; }
         public ConfigEntry<bool> FixNeishangReverseHeal { get; }
+        public ConfigEntry<bool> FixMpDrainDingliDivision { get; }
+        public ConfigEntry<bool> FixDeadSkillTriggers { get; }
         public ConfigEntry<bool> FixCanzhangInventoryUse { get; }
         public ConfigEntry<bool> FixAchievementMaxLevelDisplay { get; }
         public ConfigEntry<bool> PreventZhoumuDoubleCount { get; }
@@ -108,6 +110,18 @@ namespace JyxRemasterMod.Core
                 "FixNeishangReverseHeal",
                 true,
                 "[B1-safe] Prevent Internal Injury (Neishang) from healing MP when Dingli exceeds 150.");
+
+            FixMpDrainDingliDivision = config.Bind(
+                "BugFixes",
+                "FixMpDrainDingliDivision",
+                true,
+                "[A6] Fix integer division (2 - dingli/100) in Beiming/Kunyue/Huagong/Xixing MP drain that dropped to 0 at Dingli>=200 and healed enemy MP at Dingli>=300.");
+
+            FixDeadSkillTriggers = config.Bind(
+                "BugFixes",
+                "FixDeadSkillTriggers",
+                true,
+                "[A7] Repair 9 dead skill/internal-skill passive triggers with misspelled target names or wrong trigger types (Songfeng/Cuixin/Qingcheng/Jiuyin Claw/Hunyuan).");
 
             FixCanzhangInventoryUse = config.Bind(
                 "BugFixes",
