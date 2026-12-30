@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using HarmonyLib;
 using JyGame;
 using UnityEngine;
@@ -29,7 +28,7 @@ namespace JyxRemasterMod.Patches
         private static void OnUseItemPrefix(ItemInstance item, out int __state)
         {
             __state = -1;
-            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value
+            if (!Plugin.OverrideConfig.FixCanzhangInventoryUse.Value
                 || item == null
                 || item.Type != ItemType.Canzhang)
             {
@@ -48,7 +47,7 @@ namespace JyxRemasterMod.Patches
         [HarmonyPatch(typeof(MapUI), nameof(MapUI.OnUseItem))]
         private static void OnUseItemPostfix(ItemInstance item, int __state)
         {
-            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value
+            if (!Plugin.OverrideConfig.FixCanzhangInventoryUse.Value
                 || __state < 0
                 || item == null
                 || item.Type != ItemType.Canzhang)
@@ -67,9 +66,10 @@ namespace JyxRemasterMod.Patches
                     if (Plugin.OverrideConfig.VerboseLogging.Value)
                     {
                         Plugin.Log.LogInfo(string.Format(
-                            "[Progression] Applied Canzhang '{0}' from inventory -> effective MaxLevel={1}",
+                            "[Progression] Applied Canzhang '{0}' from inventory -> stored={1}, effective={2}",
                             skillName,
-                            newMax));
+                            newMax,
+                            GlobalData.GetSkillMaxLevel(skillName)));
                     }
                 }
             }
@@ -80,12 +80,12 @@ namespace JyxRemasterMod.Patches
         [HarmonyPatch(typeof(GlobalData), nameof(GlobalData.GetSkillMaxLevel))]
         private static bool GetSkillMaxLevelPrefix(string skillName, ref int __result)
         {
-            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value)
+            int divisor = Math.Max(1, Plugin.OverrideConfig.ZhoumuPerMaxLevelBonus.Value);
+            if (divisor == 2 && !Plugin.OverrideConfig.PreventZhoumuDoubleCount.Value)
             {
                 return true;
             }
 
-            int divisor = Math.Max(1, Plugin.OverrideConfig.ZhoumuPerMaxLevelBonus.Value);
             int roundBonus = (divisor == 1)
                 ? Math.Max(0, RuntimeData.Instance.Round - 1)
                 : (RuntimeData.Instance.Round / divisor);
@@ -98,12 +98,12 @@ namespace JyxRemasterMod.Patches
             return false;
         }
 
-        // [Progression] Prevent AddSkillMaxLevel from baking Round/2 bonus into stored SkillMaxLevels (double-counting fix)
+        // [Progression-strict] Optional: prevent AddSkillMaxLevel from double-counting Round/2 (default OFF)
         [HarmonyPrefix]
         [HarmonyPatch(typeof(GlobalData), nameof(GlobalData.AddSkillMaxLevel))]
         private static bool AddSkillMaxLevelPrefix(string skillName, int level, string storyKey, ref int __result)
         {
-            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value)
+            if (!Plugin.OverrideConfig.PreventZhoumuDoubleCount.Value)
             {
                 return true;
             }
@@ -135,7 +135,7 @@ namespace JyxRemasterMod.Patches
         [HarmonyPatch(typeof(AchievementPanelUI), "RefreshWuxue")]
         private static void RefreshWuxuePostfix(AchievementPanelUI __instance)
         {
-            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value || __instance == null || __instance.TabWuxue == null)
+            if (!Plugin.OverrideConfig.FixAchievementMaxLevelDisplay.Value || __instance == null || __instance.TabWuxue == null)
             {
                 return;
             }

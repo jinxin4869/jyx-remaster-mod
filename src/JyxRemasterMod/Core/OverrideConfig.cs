@@ -19,7 +19,9 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> FixCombatPopupAndDialogTypos { get; }
         public ConfigEntry<bool> FixDefenderYishirenTalent { get; }
         public ConfigEntry<bool> FixNeishangReverseHeal { get; }
-        public ConfigEntry<bool> FixCanzhangAndZhoumuMaxLevel { get; }
+        public ConfigEntry<bool> FixCanzhangInventoryUse { get; }
+        public ConfigEntry<bool> FixAchievementMaxLevelDisplay { get; }
+        public ConfigEntry<bool> PreventZhoumuDoubleCount { get; }
 
         // Bug Fixes - Group B (benign or balance-shifting bugs, default OFF)
         public ConfigEntry<bool> FixBuffDoubleApply { get; }
@@ -107,11 +109,23 @@ namespace JyxRemasterMod.Core
                 true,
                 "[B1-safe] Prevent Internal Injury (Neishang) from healing MP when Dingli exceeds 150.");
 
-            FixCanzhangAndZhoumuMaxLevel = config.Bind(
+            FixCanzhangInventoryUse = config.Bind(
                 "BugFixes",
-                "FixCanzhangAndZhoumuMaxLevel",
+                "FixCanzhangInventoryUse",
                 true,
-                "[Progression] Fix Canzhang used from inventory failing to call AddSkillMaxLevel, prevent Round/2 double-counting, and show effective max levels in Achievements.");
+                "[Progression] Fix Canzhang scrolls used from inventory failing to call AddSkillMaxLevel.");
+
+            FixAchievementMaxLevelDisplay = config.Bind(
+                "BugFixes",
+                "FixAchievementMaxLevelDisplay",
+                true,
+                "[Progression] Display effective skill MaxLevel (including Zhoumu bonus) in the Achievements Wuxue list.");
+
+            PreventZhoumuDoubleCount = config.Bind(
+                "BugFixes.Balance",
+                "PreventZhoumuDoubleCount",
+                false,
+                "[Progression-strict] Prevent AddSkillMaxLevel from double-counting Round/2 on first story unlock. Default false preserves the classic NG+ story-unlock bonus (Round 2: 11+2, Round 4: 12+3).");
 
             // Group B: Benign / balance-shifting fixes (default OFF, user toggleable)
             FixBuffDoubleApply = config.Bind(
