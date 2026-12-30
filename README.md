@@ -18,21 +18,30 @@ Unity 5 (Mono) 向けゲームを本体ファイル無改変のまま拡張す�
   - `Mod/Scripts/{name}.xml` が存在する場合はローカル UTF-8 XML を優先返却します。
   - `xml` AssetBundle の取得先をローカル `StreamingAssets/xml` へ向けることで、オフライン環境でも安定動作します。
 - **設定ファイルによる機能 ON/OFF (`BepInEx/config/com.jyx.remaster.cfg`)**
-  - グラフィック上書き・XML 上書き・オフラインロード・詳細ログ出力を個別に切り替えられます。
+  - グラフィック上書き・XML 上書き・オフラインロード・詳細ログ出力・各バグ修正・QoL 機能を個別に切り替えられます。
+- **戦闘・進行バグ修正パッチ (`CombatBugFixPatches`, `BuffPatches`, `ProgressionPatches`)**
+  - 整数除算による確率バフ 0% 化・バフ名誤記・特技のバフ延長失敗・内傷の逆回復・アイテム欄からの残章消費ミス・周回上限ボーナスの二重計上および実績表示漏れを Harmony パッチで安全に修正します。
+  - プレイヤー有利な良性バグ（回復/集気の二重適用・寒冰真気など）はデフォルト維持とし、設定ファイルで厳密修正モードへ切り替えられます。
+- **v1.0.0.6 相当の QoL 機能 (`QualityOfLifePatches`)**
+  - 戦闘加速倍率の引き上げ（デフォルト `4.5x`）・初階難易度での残章ドロップ追加・松鼠旅館の箱容量拡張を設定ファイルで調整できます。
 
 ## ディレクトリ構成
 
 ```text
 src/JyxRemasterMod/
-├── JyxRemasterMod.csproj      # .NET Framework 3.5 (Unity 5 Mono 互換) ビルド設定
-├── Plugin.cs                  # BepInEx エントリポイント
+├── JyxRemasterMod.csproj         # .NET Framework 3.5 (Unity 5 Mono 互換) ビルド設定
+├── Plugin.cs                     # BepInEx エントリポイント
 ├── Core/
-│   ├── OverrideConfig.cs      # BepInEx ConfigFile ラッパー
-│   ├── SpriteOverrideStore.cs # ローカル PNG/JPG デコード＆Sprite キャッシュ
-│   └── XmlOverrideStore.cs    # ローカル UTF-8 XML 上書きローダー
+│   ├── OverrideConfig.cs         # BepInEx ConfigFile ラッパー（全機能 ON/OFF 管理）
+│   ├── SpriteOverrideStore.cs    # ローカル PNG/JPG デコード＆Sprite キャッシュ
+│   └── XmlOverrideStore.cs       # ローカル UTF-8 XML 上書きローダー
 └── Patches/
-    ├── AssetBundlePatches.cs  # AssetBundleManager 向け Harmony パッチ
-    └── ResourcePatches.cs     # Resource 向け Harmony パッチ
+    ├── AssetBundlePatches.cs     # AssetBundleManager 向け Harmony パッチ
+    ├── ResourcePatches.cs        # Resource 向け Harmony パッチ
+    ├── CombatBugFixPatches.cs    # 戦闘ロジック向け IL Transpiler / Postfix パッチ
+    ├── BuffPatches.cs            # ターン経過バフ・デバフ修正パッチ
+    ├── ProgressionPatches.cs     # 残章・周回武功上限・シナリオタイポ修正パッチ
+    └── QualityOfLifePatches.cs   # 戦闘高速化・初階残章ドロップ・箱容量拡張パッチ
 ```
 
 ## ビルド手順（WSL2 Ubuntu / bash）

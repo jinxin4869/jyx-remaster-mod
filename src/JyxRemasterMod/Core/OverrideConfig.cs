@@ -5,11 +5,36 @@ namespace JyxRemasterMod.Core
 {
     public sealed class OverrideConfig
     {
+        // Asset & XML overrides
         public ConfigEntry<bool> EnableGraphicOverrides { get; }
         public ConfigEntry<bool> EnableXmlOverrides { get; }
         public ConfigEntry<bool> ForceLocalXmlBundle { get; }
         public ConfigEntry<bool> VerboseLogging { get; }
         public ConfigEntry<string> ModFolderName { get; }
+
+        // Bug Fixes - Group A (clear defects, default ON)
+        public ConfigEntry<bool> FixZuoyouHuboTypo { get; }
+        public ConfigEntry<bool> FixBuffProbabilityIntegerDivision { get; }
+        public ConfigEntry<bool> FixSpecialBuffDurationRefresh { get; }
+        public ConfigEntry<bool> FixCombatPopupAndDialogTypos { get; }
+        public ConfigEntry<bool> FixDefenderYishirenTalent { get; }
+        public ConfigEntry<bool> FixNeishangReverseHeal { get; }
+        public ConfigEntry<bool> FixCanzhangAndZhoumuMaxLevel { get; }
+
+        // Bug Fixes - Group B (benign or balance-shifting bugs, default OFF)
+        public ConfigEntry<bool> FixBuffDoubleApply { get; }
+        public ConfigEntry<bool> FixPoisonDingliReduction { get; }
+        public ConfigEntry<bool> FixHanbingZhenqiRate { get; }
+        public ConfigEntry<float> HanbingZhenqiRatePerLevel { get; }
+        public ConfigEntry<bool> FixYufengIntegerDivision { get; }
+
+        // Quality of Life / v1.0.0.6 parity (default ON)
+        public ConfigEntry<bool> EnableBattleSpeedBoost { get; }
+        public ConfigEntry<float> BattleSpeedUpScale { get; }
+        public ConfigEntry<bool> EnableNormalModeCanzhangDrop { get; }
+        public ConfigEntry<float> NormalModeCanzhangDropRate { get; }
+        public ConfigEntry<int> XiangziBonusSlots { get; }
+        public ConfigEntry<int> ZhoumuPerMaxLevelBonus { get; }
 
         public string ModRootPath { get; }
 
@@ -37,13 +62,124 @@ namespace JyxRemasterMod.Core
                 "Diagnostics",
                 "VerboseLogging",
                 true,
-                "Log every asset override hit to BepInEx/LogOutput.log.");
+                "Log asset overrides and applied patches to BepInEx/LogOutput.log.");
 
             ModFolderName = config.Bind(
                 "Paths",
                 "ModFolderName",
                 "Mod",
                 "Folder name relative to the game executable directory containing override assets.");
+
+            // Group A: Clear bug fixes (default ON)
+            FixZuoyouHuboTypo = config.Bind(
+                "BugFixes",
+                "FixZuoyouHuboTypo",
+                true,
+                "[A1] Fix character typo preventing the Zuoyou Hubo buff from triggering multi-attacks.");
+
+            FixBuffProbabilityIntegerDivision = config.Bind(
+                "BugFixes",
+                "FixBuffProbabilityIntegerDivision",
+                true,
+                "[A2/A3] Fix integer division (Property/100 and fuyuan/300) that forced 1-99% skill buffs and default self-buffs to 0%.");
+
+            FixSpecialBuffDurationRefresh = config.Bind(
+                "BugFixes",
+                "FixSpecialBuffDurationRefresh",
+                true,
+                "[A4] Fix special skills and Xixing Dafa failing to extend remaining rounds when reapplying an existing buff.");
+
+            FixCombatPopupAndDialogTypos = config.Bind(
+                "BugFixes",
+                "FixCombatPopupAndDialogTypos",
+                true,
+                "[A5] Fix MP/Rage popup text condition typos and case-sensitive 'DIALog' story action typo.");
+
+            FixDefenderYishirenTalent = config.Bind(
+                "BugFixes",
+                "FixDefenderYishirenTalent",
+                true,
+                "[B5-safe] Fix defender Yishiren HP threshold mistakenly checking the attacker's Caotou Baixing talent.");
+
+            FixNeishangReverseHeal = config.Bind(
+                "BugFixes",
+                "FixNeishangReverseHeal",
+                true,
+                "[B1-safe] Prevent Internal Injury (Neishang) from healing MP when Dingli exceeds 150.");
+
+            FixCanzhangAndZhoumuMaxLevel = config.Bind(
+                "BugFixes",
+                "FixCanzhangAndZhoumuMaxLevel",
+                true,
+                "[Progression] Fix Canzhang used from inventory failing to call AddSkillMaxLevel, prevent Round/2 double-counting, and show effective max levels in Achievements.");
+
+            // Group B: Benign / balance-shifting fixes (default OFF, user toggleable)
+            FixBuffDoubleApply = config.Bind(
+                "BugFixes.Balance",
+                "FixBuffDoubleApply",
+                false,
+                "[B1-strict] Fix Recovery/Neishang/Jiqi being applied twice per tick (default false preserves benign 2x Recovery/Jiqi).");
+
+            FixPoisonDingliReduction = config.Bind(
+                "BugFixes.Balance",
+                "FixPoisonDingliReduction",
+                false,
+                "[B2] Fix integer division in poison Dingli resistance (num3/200 -> floating point). Enabling makes poison weaker against high-Dingli enemies.");
+
+            FixHanbingZhenqiRate = config.Bind(
+                "BugFixes.Balance",
+                "FixHanbingZhenqiRate",
+                false,
+                "[B4] Fix Hanbing Zhenqi paralyze rate (Level * 0.5 -> configurable rate per level). Default false preserves original 100% paralyze.");
+
+            HanbingZhenqiRatePerLevel = config.Bind(
+                "BugFixes.Balance",
+                "HanbingZhenqiRatePerLevel",
+                0.015f,
+                "[B4] Paralyze probability added per level when FixHanbingZhenqiRate is enabled (0.015 = 45% at Lv30).");
+
+            FixYufengIntegerDivision = config.Bind(
+                "BugFixes.Balance",
+                "FixYufengIntegerDivision",
+                false,
+                "[B5-strict] Fix integer division in Yufeng crit-reduction (Level/30 -> floating point).");
+
+            // Group C: v1.0.0.6 parity & QoL (default ON)
+            EnableBattleSpeedBoost = config.Bind(
+                "QualityOfLife",
+                "EnableBattleSpeedBoost",
+                true,
+                "[C1] Boost fast-forward / auto-battle Time.timeScale beyond the original 3.0x cap.");
+
+            BattleSpeedUpScale = config.Bind(
+                "QualityOfLife",
+                "BattleSpeedUpScale",
+                4.5f,
+                "[C1] Battle Time.timeScale when SpeedUp toggle is enabled (original = 3.0).");
+
+            EnableNormalModeCanzhangDrop = config.Bind(
+                "QualityOfLife",
+                "EnableNormalModeCanzhangDrop",
+                true,
+                "[C2] Allow skill Canzhang (level cap scrolls) to drop in Normal difficulty (v1.0.0.6 feature).");
+
+            NormalModeCanzhangDropRate = config.Bind(
+                "QualityOfLife",
+                "NormalModeCanzhangDropRate",
+                0.008f,
+                "[C2] Base Canzhang drop chance per enemy in Normal difficulty (Hard = 0.015).");
+
+            XiangziBonusSlots = config.Bind(
+                "QualityOfLife",
+                "XiangziBonusSlots",
+                16,
+                "[C3] Bonus storage slots added to the Squirrel Inn chest (Round 1 default 14 + 16 = 30).");
+
+            ZhoumuPerMaxLevelBonus = config.Bind(
+                "QualityOfLife",
+                "ZhoumuPerMaxLevelBonus",
+                2,
+                "[Progression] Rounds required per +1 global skill max level bonus (2 = official 1.0.0.4+ every 2 rounds; set 1 for +1 every round).");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using JyGame;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace JyxRemasterMod.Patches
+{
+    [HarmonyPatch]
+    internal static class ProgressionPatches
+    {
+        // [A5] Normalize case typo "DIALog" -> "DIALOG" in storysPY.xml
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MapUI), "ExecuteAction")]
+        private static void ExecuteActionPrefix(StoryAction action)
+        {
+            if (Plugin.OverrideConfig.FixCombatPopupAndDialogTypos.Value
+                && action != null
+                && string.Equals(action.type, "DIALog", StringComparison.Ordinal))
+            {
+                action.type = "DIALOG";
+            }
+        }
+
+        // Track item count before OnUseItem so we can verify whether a Canzhang scroll was actually consumed
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MapUI), nameof(MapUI.OnUseItem))]
+        private static void OnUseItemPrefix(ItemInstance item, out int __state)
+        {
+            __state = -1;
+            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value
+                || item == null
+                || item.Type != ItemType.Canzhang)
+            {
+                return;
+            }
+
+            int count;
+            if (RuntimeData.Instance.Items.TryGetValue(item, out count))
+            {
+                __state = count;
+            }
+        }
+
+        // [Progression] Actually raise GlobalData skill max level when a Canzhang scroll is consumed from inventory
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MapUI), nameof(MapUI.OnUseItem))]
+        private static void OnUseItemPostfix(ItemInstance item, int __state)
+        {
+            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value
+                || __state < 0
+                || item == null
+                || item.Type != ItemType.Canzhang)
+            {
+                return;
+            }
+
+            int afterCount;
+            RuntimeData.Instance.Items.TryGetValue(item, out afterCount);
+            if (afterCount < __state)
+            {
+                string skillName = item.CanzhangSkill;
+                if (!string.IsNullOrEmpty(skillName))
+                {
+                    int newMax = GlobalData.AddSkillMaxLevel(skillName, 1, string.Empty);
+                    if (Plugin.OverrideConfig.VerboseLogging.Value)
+                    {
+                        Plugin.Log.LogInfo(string.Format(
+                            "[Progression] Applied Canzhang '{0}' from inventory -> effective MaxLevel={1}",
+                            skillName,
+                            newMax));
+                    }
+                }
+            }
+        }
+
+        // [Progression] Compute effective skill MaxLevel with configurable Zhoumu bonus interval
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(GlobalData), nameof(GlobalData.GetSkillMaxLevel))]
+        private static bool GetSkillMaxLevelPrefix(string skillName, ref int __result)
+        {
+            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value)
+            {
+                return true;
+            }
+
+            int divisor = Math.Max(1, Plugin.OverrideConfig.ZhoumuPerMaxLevelBonus.Value);
+            int roundBonus = (divisor == 1)
+                ? Math.Max(0, RuntimeData.Instance.Round - 1)
+                : (RuntimeData.Instance.Round / divisor);
+
+            int storedBase = GlobalData.SkillMaxLevels.ContainsKey(skillName)
+                ? GlobalData.SkillMaxLevels[skillName]
+                : 10;
+
+            __result = Math.Min(20, storedBase + roundBonus);
+            return false;
+        }
+
+        // [Progression] Prevent AddSkillMaxLevel from baking Round/2 bonus into stored SkillMaxLevels (double-counting fix)
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(GlobalData), nameof(GlobalData.AddSkillMaxLevel))]
+        private static bool AddSkillMaxLevelPrefix(string skillName, int level, string storyKey, ref int __result)
+        {
+            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value)
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrEmpty(storyKey) && GlobalData.KeyValues.ContainsKey(storyKey))
+            {
+                __result = -1;
+                return false;
+            }
+
+            int currentBase = GlobalData.SkillMaxLevels.ContainsKey(skillName)
+                ? GlobalData.SkillMaxLevels[skillName]
+                : 10;
+            int updatedBase = Math.Min(20, currentBase + level);
+            GlobalData.SkillMaxLevels[skillName] = updatedBase;
+
+            if (!string.IsNullOrEmpty(storyKey))
+            {
+                GlobalData.KeyValues.Add(storyKey, "1");
+            }
+
+            GlobalData.Save();
+            __result = GlobalData.GetSkillMaxLevel(skillName);
+            return false;
+        }
+
+        // [Progression] Display effective MaxLevel (including Zhoumu bonus) on the Achievements > Wuxue panel
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(AchievementPanelUI), "RefreshWuxue")]
+        private static void RefreshWuxuePostfix(AchievementPanelUI __instance)
+        {
+            if (!Plugin.OverrideConfig.FixCanzhangAndZhoumuMaxLevel.Value || __instance == null || __instance.TabWuxue == null)
+            {
+                return;
+            }
+
+            Transform menuTf = __instance.TabWuxue.transform.FindChild("SelectMenu");
+            if (menuTf == null)
+            {
+                return;
+            }
+
+            foreach (Transform child in menuTf.GetComponentsInChildren<Transform>(true))
+            {
+                Transform nameTf = child.FindChild("NameText");
+                Transform levelTf = child.FindChild("LevelText");
+                if (nameTf == null || levelTf == null)
+                {
+                    continue;
+                }
+
+                Text nameText = nameTf.GetComponent<Text>();
+                Text levelText = levelTf.GetComponent<Text>();
+                if (nameText != null && levelText != null && !string.IsNullOrEmpty(nameText.text))
+                {
+                    int effective = GlobalData.GetSkillMaxLevel(nameText.text);
+                    levelText.text = effective.ToString();
+                }
+            }
+        }
+    }
+}
