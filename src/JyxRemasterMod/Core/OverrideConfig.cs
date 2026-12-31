@@ -53,6 +53,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<float> NgPlusExpBonusPerRound { get; }
         public ConfigEntry<float> NgPlusExpMaxMultiplier { get; }
         public ConfigEntry<int> ZhoumuPerMaxLevelBonus { get; }
+        public ConfigEntry<bool> EnableVolumeSliders { get; }
 
         public string ModRootPath { get; }
 
@@ -283,6 +284,12 @@ namespace JyxRemasterMod.Core
                 "ZhoumuPerMaxLevelBonus",
                 2,
                 "[Progression] Rounds required per +1 global skill max level bonus (2 = official 1.0.0.4+ every 2 rounds; set 1 for +1 every round).");
+
+            EnableVolumeSliders = config.Bind(
+                "QualityOfLife",
+                "EnableVolumeSliders",
+                true,
+                "[Audio] Add BGM and SFX volume slider bars directly beside the Music and Sound Effect toggles on the Options screen.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }
