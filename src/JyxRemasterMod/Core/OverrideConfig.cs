@@ -34,6 +34,7 @@ namespace JyxRemasterMod.Core
 
         // Content restoration (default ON)
         public ConfigEntry<bool> EnableTiexueContentRestore { get; }
+        public ConfigEntry<bool> EnableLudingjiExpansion { get; }
 
         // Quality of Life / v1.0.0.6 parity (default ON)
         public ConfigEntry<bool> EnableBattleSpeedBoost { get; }
@@ -181,6 +182,12 @@ namespace JyxRemasterMod.Core
                 "EnableTiexueContentRestore",
                 true,
                 "Restore missing Tiejianmen content: add unimplemented Aoyi '铁剑门绝学.银河落九天' and place '铁血大旗功秘籍 / 真本' + MaxLevel unlocks on both Good and Evil Bixuejian story routes.");
+
+            EnableLudingjiExpansion = config.Bind(
+                "ContentRestore",
+                "EnableLudingjiExpansion",
+                true,
+                "Restore Phase 1 of the bundled Ludingji expansion storyline (Prologue, Shuang'er companion, Kangxi branch, and Shaolin quest) from local XML bundle.");
 
             // Group C: v1.0.0.6 parity & QoL (default ON)
             EnableBattleSpeedBoost = config.Bind(
