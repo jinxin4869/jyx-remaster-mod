@@ -569,12 +569,14 @@ namespace JyxRemasterMod.Patches
                     return xml;
                 }
 
-                // 3 trigger conditions so Protagonist, Wei Xiaobao, or Su Quan can all trigger this Shenlong signature Aoyi
+                // 4 prioritized trigger conditions favoring Wei Xiaobao's signature talents
+                // without buffing enemy base Huagu Mianzhang
                 string[,] condSpecs =
                 {
-                    { "skill", "如来千手法", "10" },
-                    { "talent", "鹿鼎.一品鹿鼎公", string.Empty },
-                    { "talent", "神行百变", string.Empty }
+                    { "talent", "鹿鼎.一品鹿鼎公", string.Empty, "0.5" },
+                    { "talent", "隔空取物", string.Empty, "0.4" },
+                    { "talent", "神行百变", string.Empty, "0.35" },
+                    { "skill", "如来千手法", "10", "0.35" }
                 };
 
                 for (int i = 0; i < condSpecs.GetLength(0); i++)
@@ -583,7 +585,7 @@ namespace JyxRemasterMod.Patches
                     aoyi.SetAttribute("name", "神龙绝学.化骨绵掌");
                     aoyi.SetAttribute("start", "化骨绵掌");
                     aoyi.SetAttribute("level", "10");
-                    aoyi.SetAttribute("probability", "0.35");
+                    aoyi.SetAttribute("probability", condSpecs[i, 3]);
                     aoyi.SetAttribute("animation", "aoyi_quanpurple");
                     aoyi.SetAttribute("buff", "重伤.5.3.100#内伤.5.3.100#伤害加深.4.3.100");
 
@@ -600,7 +602,7 @@ namespace JyxRemasterMod.Patches
 
                 if (Plugin.OverrideConfig.VerboseLogging.Value)
                 {
-                    Plugin.Log.LogInfo("[Ludingji] Added Aoyi '神龙绝学.化骨绵掌' entries: 3");
+                    Plugin.Log.LogInfo("[Ludingji] Added Aoyi '神龙绝学.化骨绵掌' entries: 4");
                 }
 
                 return doc.OuterXml;
@@ -760,6 +762,9 @@ namespace JyxRemasterMod.Patches
                 AppendAction(doc, story, "NICK", "神龙教主");
                 AppendAction(doc, story, "GET_MONEY", "5000");
                 AppendAction(doc, story, "LEARN.SKILL", "主角#化骨绵掌#10");
+                AppendAction(doc, story, "LEARN.SKILL", "韦小宝#化骨绵掌#10");
+                AppendAction(doc, story, "UPGRADE.拳掌", "韦小宝#15");
+                AppendAction(doc, story, "GET_POINT", "韦小宝#10");
                 AppendAction(doc, story, "MAXLEVEL", "化骨绵掌#2");
                 EnsureResult(doc, story, "map", "大地图", "0");
             }
