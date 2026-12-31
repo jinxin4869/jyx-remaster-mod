@@ -132,7 +132,10 @@ namespace JyxRemasterMod.Patches
 
         // [Progression] Append effective NG+ cap on story MAXLEVEL dialog when higher than stored value
         [HarmonyPrefix]
-        [HarmonyPatch(typeof(MapUI), nameof(MapUI.ShowDialog))]
+        [HarmonyPatch(
+            typeof(MapUI),
+            nameof(MapUI.ShowDialog),
+            new[] { typeof(string), typeof(string), typeof(CommonSettings.VoidCallBack) })]
         private static void ShowDialogMaxLevelPrefix(ref string msg)
         {
             if (!Plugin.OverrideConfig.ShowEffectiveCapInMaxLevelDialog.Value

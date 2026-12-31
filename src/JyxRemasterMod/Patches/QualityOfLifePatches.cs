@@ -17,6 +17,12 @@ namespace JyxRemasterMod.Patches
         private static readonly MethodInfo ShopShowMoneyMethod = AccessTools.Method(typeof(ShopUI), "ShowMoney");
         private static readonly MethodInfo ShopShowMethod = AccessTools.Method(typeof(ShopUI), "Show", new[] { typeof(ShopStatus) });
         private static readonly FieldInfo DetailConfirm2CallbackField = AccessTools.Field(typeof(ItemSkillDetailPanelUI), "_confirm2Callback");
+        private static readonly FieldInfo ItemMenuFilterField = AccessTools.Field(typeof(ItemMenu), "_filter");
+        private static readonly FieldInfo ItemMenuTitleField = AccessTools.Field(typeof(ItemMenu), "_title");
+        private static readonly FieldInfo ItemMenuItemsField = AccessTools.Field(typeof(ItemMenu), "_items");
+        private static readonly FieldInfo ItemMenuCallbackField = AccessTools.Field(typeof(ItemMenu), "_callback");
+        private static readonly FieldInfo ItemMenuCancelCallbackField = AccessTools.Field(typeof(ItemMenu), "_cancelCallback");
+        private static readonly FieldInfo ItemMenuIsItemActiveCallbackField = AccessTools.Field(typeof(ItemMenu), "_isItemActiveCallback");
 
         private static bool _inRoleAddExp;
 
@@ -263,6 +269,11 @@ namespace JyxRemasterMod.Patches
             if (__instance.OneKeyBuySellToggleObj != null)
             {
                 __instance.OneKeyBuySellToggleObj.SetActive(true);
+                Text toggleLabel = __instance.OneKeyBuySellToggleObj.GetComponentInChildren<Text>();
+                if (toggleLabel != null)
+                {
+                    toggleLabel.text = "一键存取";
+                }
             }
 
             if (status == ShopStatus.XIANGZI_GET)
@@ -384,6 +395,121 @@ namespace JyxRemasterMod.Patches
             return false;
         }
 
+        // [C5b] Override ItemMenu.Refresh sorting so items are ordered by Type -> Rarity desc -> Name
+        // (Vanilla ItemMenu.Refresh sorts by PK string, which otherwise overrides Dictionary order.)
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(ItemMenu), "Refresh")]
+        private static bool ItemMenuRefreshPrefix(ItemMenu __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableChestSortAndFastTransfer.Value || __instance == null)
+            {
+                return true;
+            }
+
+            Dictionary<ItemInstance, int> items = ItemMenuItemsField.GetValue(__instance) as Dictionary<ItemInstance, int>;
+            if (items == null)
+            {
+                return true;
+            }
+
+            ItemFilter filter = (ItemFilter)ItemMenuFilterField.GetValue(__instance);
+            string title = ItemMenuTitleField.GetValue(__instance) as string ?? string.Empty;
+            CommonSettings.ObjectCallBack callback = ItemMenuCallbackField.GetValue(__instance) as CommonSettings.ObjectCallBack;
+            CommonSettings.VoidCallBack cancelCallback = ItemMenuCancelCallbackField.GetValue(__instance) as CommonSettings.VoidCallBack;
+            CommonSettings.JudgeCallback isItemActiveCallback = ItemMenuIsItemActiveCallbackField.GetValue(__instance) as CommonSettings.JudgeCallback;
+
+            if (__instance.ItemPreviewPanelObj != null)
+            {
+                __instance.ItemPreviewPanelObj.SetActive(false);
+            }
+
+            Transform titleTf = __instance.transform.FindChild("TitleText");
+            if (titleTf != null)
+            {
+                Text titleText = titleTf.GetComponent<Text>();
+                if (titleText != null)
+                {
+                    titleText.text = title;
+                }
+            }
+
+            SelectMenu selectMenu = __instance.SelectMenuObj.GetComponent<SelectMenu>();
+            selectMenu.Clear();
+
+            List<KeyValuePair<ItemInstance, int>> list = new List<KeyValuePair<ItemInstance, int>>();
+            foreach (KeyValuePair<ItemInstance, int> kv in items)
+            {
+                if (kv.Key == null || kv.Value <= 0)
+                {
+                    continue;
+                }
+
+                ItemType type = kv.Key.Type;
+                if ((filter != ItemFilter.Costa || type == ItemType.Costa)
+                    && (filter != ItemFilter.Miji || type == ItemType.Book || type == ItemType.SpeicalSkillBook || type == ItemType.TalentBook)
+                    && (filter != ItemFilter.Zhuangbei || type == ItemType.Weapon || type == ItemType.Armor || type == ItemType.Accessories)
+                    && (filter != ItemFilter.Special || type == ItemType.Special || type == ItemType.Upgrade || type == ItemType.Canzhang))
+                {
+                    list.Add(kv);
+                }
+            }
+
+            list.Sort((x, y) =>
+            {
+                int typeCmp = GetItemTypeSortRank(x.Key.Type).CompareTo(GetItemTypeSortRank(y.Key.Type));
+                if (typeCmp != 0)
+                {
+                    return typeCmp;
+                }
+                int rarityCmp = y.Key.level.CompareTo(x.Key.level);
+                if (rarityCmp != 0)
+                {
+                    return rarityCmp;
+                }
+                int nameCmp = string.CompareOrdinal(x.Key.Name, y.Key.Name);
+                if (nameCmp != 0)
+                {
+                    return nameCmp;
+                }
+                return string.CompareOrdinal(x.Key.PK, y.Key.PK);
+            });
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                ItemInstance item = list[i].Key;
+                int count = list[i].Value;
+                GameObject gameObject = UnityEngine.Object.Instantiate(__instance.ItemPrefab);
+                gameObject.GetComponent<ItemUI>().Bind(
+                    item,
+                    count,
+                    delegate
+                    {
+                        if (callback != null)
+                        {
+                            callback(item);
+                        }
+                    },
+                    isItemActiveCallback,
+                    __instance.ItemPreviewPanelObj);
+                selectMenu.AddItem(gameObject);
+            }
+
+            if (cancelCallback != null)
+            {
+                selectMenu.Show(delegate
+                {
+                    __instance.Hide();
+                    __instance.CancelButtonClicked();
+                });
+            }
+            else
+            {
+                selectMenu.Show();
+            }
+
+            return false;
+        }
+
         private static Dictionary<ItemInstance, int> SortItemsForDisplay(Dictionary<ItemInstance, int> source)
         {
             Dictionary<ItemInstance, int> sorted = new Dictionary<ItemInstance, int>();
@@ -408,14 +534,23 @@ namespace JyxRemasterMod.Patches
         {
             switch (type)
             {
-                case ItemType.Book: return 0;
-                case ItemType.TalentBook: return 1;
-                case ItemType.Weapon: return 2;
-                case ItemType.Armor: return 3;
-                case ItemType.Accessories: return 4;
-                case ItemType.Costa: return 5;
-                case ItemType.Special: return 6;
-                default: return 7;
+                case ItemType.Book:
+                case ItemType.SpeicalSkillBook:
+                    return 0;
+                case ItemType.TalentBook:
+                    return 1;
+                case ItemType.Weapon:
+                    return 2;
+                case ItemType.Armor:
+                    return 3;
+                case ItemType.Accessories:
+                    return 4;
+                case ItemType.Costa:
+                    return 5;
+                case ItemType.Special:
+                    return 6;
+                default:
+                    return 7;
             }
         }
     }
