@@ -130,6 +130,38 @@ namespace JyxRemasterMod.Patches
             return false;
         }
 
+        // [Progression] Append effective NG+ cap on story MAXLEVEL dialog when higher than stored value
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MapUI), nameof(MapUI.ShowDialog))]
+        private static void ShowDialogMaxLevelPrefix(ref string msg)
+        {
+            if (!Plugin.OverrideConfig.ShowEffectiveCapInMaxLevelDialog.Value
+                || string.IsNullOrEmpty(msg)
+                || !msg.StartsWith("解锁技能精通！", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            const string prefix = "解锁技能精通！";
+            const string marker = "的等级上限提升至";
+            int markerIdx = msg.IndexOf(marker, StringComparison.Ordinal);
+            if (markerIdx <= prefix.Length)
+            {
+                return;
+            }
+
+            string skillName = msg.Substring(prefix.Length, markerIdx - prefix.Length);
+            int storedVal;
+            if (int.TryParse(msg.Substring(markerIdx + marker.Length), out storedVal))
+            {
+                int effective = GlobalData.GetSkillMaxLevel(skillName);
+                if (effective > storedVal)
+                {
+                    msg = string.Format("{0}（当前周目有效上限{1}）", msg, effective);
+                }
+            }
+        }
+
         // [Progression] Display effective MaxLevel (including Zhoumu bonus) on the Achievements > Wuxue panel
         [HarmonyPostfix]
         [HarmonyPatch(typeof(AchievementPanelUI), "RefreshWuxue")]

@@ -23,7 +23,13 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> FixDeadSkillTriggers { get; }
         public ConfigEntry<bool> FixCanzhangInventoryUse { get; }
         public ConfigEntry<bool> FixAchievementMaxLevelDisplay { get; }
+        public ConfigEntry<bool> ShowEffectiveCapInMaxLevelDialog { get; }
         public ConfigEntry<bool> PreventZhoumuDoubleCount { get; }
+
+        // Aoyi enhancements (default ON)
+        public ConfigEntry<bool> FixEmptyBuffAoyis { get; }
+        public ConfigEntry<bool> EnableAoyiPriorityAndPin { get; }
+        public ConfigEntry<bool> ShowAoyiDetailsInSkillPanel { get; }
 
         // Bug Fixes - Group B (benign or balance-shifting bugs, default OFF)
         public ConfigEntry<bool> FixBuffDoubleApply { get; }
@@ -42,6 +48,10 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableNormalModeCanzhangDrop { get; }
         public ConfigEntry<float> NormalModeCanzhangDropRate { get; }
         public ConfigEntry<int> XiangziBonusSlots { get; }
+        public ConfigEntry<bool> EnableChestSortAndFastTransfer { get; }
+        public ConfigEntry<bool> EnableNgPlusExpBoost { get; }
+        public ConfigEntry<float> NgPlusExpBonusPerRound { get; }
+        public ConfigEntry<float> NgPlusExpMaxMultiplier { get; }
         public ConfigEntry<int> ZhoumuPerMaxLevelBonus { get; }
 
         public string ModRootPath { get; }
@@ -139,6 +149,30 @@ namespace JyxRemasterMod.Core
                 true,
                 "[Progression] Display effective skill MaxLevel (including Zhoumu bonus) in the Achievements Wuxue list.");
 
+            ShowEffectiveCapInMaxLevelDialog = config.Bind(
+                "QualityOfLife",
+                "ShowEffectiveCapInMaxLevelDialog",
+                true,
+                "[Progression] Append the effective NG+ skill cap in parentheses on story MAXLEVEL unlock dialogs when higher than the stored cap.");
+
+            FixEmptyBuffAoyis = config.Bind(
+                "Aoyi",
+                "FixEmptyBuffAoyis",
+                true,
+                "[Aoyi] Buffless Aoyis inherit their parent skill's buffs and gain +15% power instead of stripping parent buffs.");
+
+            EnableAoyiPriorityAndPin = config.Bind(
+                "Aoyi",
+                "EnableAoyiPriorityAndPin",
+                true,
+                "[Aoyi] Prioritize higher-tier / stricter Aoyis automatically and allow pinning a specific Aoyi per skill from the Skill Detail panel.");
+
+            ShowAoyiDetailsInSkillPanel = config.Bind(
+                "Aoyi",
+                "ShowAoyiDetailsInSkillPanel",
+                true,
+                "[Aoyi] Display derived Aoyis, live (√)/(×) condition checks, and current effective trigger probability inside the Skill Detail UI.");
+
             PreventZhoumuDoubleCount = config.Bind(
                 "BugFixes.Balance",
                 "PreventZhoumuDoubleCount",
@@ -219,6 +253,30 @@ namespace JyxRemasterMod.Core
                 "XiangziBonusSlots",
                 16,
                 "[C3] Bonus storage slots added to the Squirrel Inn chest (Round 1 default 14 + 16 = 30).");
+
+            EnableChestSortAndFastTransfer = config.Bind(
+                "QualityOfLife",
+                "EnableChestSortAndFastTransfer",
+                true,
+                "[C5] Sort Squirrel Inn chest items by type & rarity, enable 1-click toggle transfer, and add a Withdraw All button.");
+
+            EnableNgPlusExpBoost = config.Bind(
+                "QualityOfLife",
+                "EnableNgPlusExpBoost",
+                true,
+                "[C4] Scale character EXP and skill/internal-skill EXP gain on NG+ (Round 2+) to reduce repetitive grinding.");
+
+            NgPlusExpBonusPerRound = config.Bind(
+                "QualityOfLife",
+                "NgPlusExpBonusPerRound",
+                0.5f,
+                "[C4] Extra EXP multiplier added per round after Round 1 (0.5 = 1.5x in Round 2, 2.0x in Round 3, etc.).");
+
+            NgPlusExpMaxMultiplier = config.Bind(
+                "QualityOfLife",
+                "NgPlusExpMaxMultiplier",
+                3.0f,
+                "[C4] Maximum NG+ EXP multiplier cap.");
 
             ZhoumuPerMaxLevelBonus = config.Bind(
                 "QualityOfLife",

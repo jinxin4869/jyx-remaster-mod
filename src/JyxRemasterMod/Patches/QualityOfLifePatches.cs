@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using JyGame;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace JyxRemasterMod.Patches
 {
@@ -10,6 +13,12 @@ namespace JyxRemasterMod.Patches
     internal static class QualityOfLifePatches
     {
         private static readonly FieldInfo BonusBattleField = AccessTools.Field(typeof(BonusLogic), "_battle");
+        private static readonly FieldInfo ShopCurrentStatusField = AccessTools.Field(typeof(ShopUI), "CurrentStatus");
+        private static readonly MethodInfo ShopShowMoneyMethod = AccessTools.Method(typeof(ShopUI), "ShowMoney");
+        private static readonly MethodInfo ShopShowMethod = AccessTools.Method(typeof(ShopUI), "Show", new[] { typeof(ShopStatus) });
+        private static readonly FieldInfo DetailConfirm2CallbackField = AccessTools.Field(typeof(ItemSkillDetailPanelUI), "_confirm2Callback");
+
+        private static bool _inRoleAddExp;
 
         // [C1] Boost battle speed-up Time.timeScale (v1.0.0.6 fast auto-battle parity)
         [HarmonyPostfix]
@@ -155,6 +164,258 @@ namespace JyxRemasterMod.Patches
             if (bonus > 0)
             {
                 __result += bonus;
+            }
+        }
+
+        // [C4] NG+ Character & Skill/Internal-Skill EXP Boost (Round 2+, no double scaling)
+        private static float GetNgPlusExpMultiplier()
+        {
+            if (!Plugin.OverrideConfig.EnableNgPlusExpBoost.Value || RuntimeData.Instance == null)
+            {
+                return 1.0f;
+            }
+
+            int round = RuntimeData.Instance.Round;
+            if (round <= 1)
+            {
+                return 1.0f;
+            }
+
+            float perRound = Math.Max(0f, Plugin.OverrideConfig.NgPlusExpBonusPerRound.Value);
+            float maxMult = Math.Max(1.0f, Plugin.OverrideConfig.NgPlusExpMaxMultiplier.Value);
+            return Math.Min(maxMult, 1.0f + (round - 1) * perRound);
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(Role), nameof(Role.AddExp))]
+        private static void RoleAddExpPrefix(ref int add)
+        {
+            _inRoleAddExp = true;
+            if (add > 0)
+            {
+                float mult = GetNgPlusExpMultiplier();
+                if (mult > 1.001f)
+                {
+                    add = Math.Max(add, (int)Math.Round(add * mult));
+                }
+            }
+        }
+
+        [HarmonyFinalizer]
+        [HarmonyPatch(typeof(Role), nameof(Role.AddExp))]
+        private static void RoleAddExpFinalizer()
+        {
+            _inRoleAddExp = false;
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(SkillInstance), nameof(SkillInstance.TryAddExp))]
+        private static void SkillTryAddExpPrefix(ref int exp)
+        {
+            if (_inRoleAddExp || exp <= 0)
+            {
+                return;
+            }
+            float mult = GetNgPlusExpMultiplier();
+            if (mult > 1.001f)
+            {
+                exp = Math.Max(exp, (int)Math.Round(exp * mult));
+            }
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(InternalSkillInstance), nameof(InternalSkillInstance.TryAddExp))]
+        private static void InternalSkillTryAddExpPrefix(ref int exp)
+        {
+            if (_inRoleAddExp || exp <= 0)
+            {
+                return;
+            }
+            float mult = GetNgPlusExpMultiplier();
+            if (mult > 1.001f)
+            {
+                exp = Math.Max(exp, (int)Math.Round(exp * mult));
+            }
+        }
+
+        // [C5] Squirrel Inn chest sorting (Type -> Rarity desc -> Name), 1-click toggle, and Withdraw All button
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(ShopUI), "Show", new[] { typeof(ShopStatus) })]
+        private static bool ShopShowChestPrefix(ShopUI __instance, ShopStatus status)
+        {
+            if (!Plugin.OverrideConfig.EnableChestSortAndFastTransfer.Value
+                || __instance == null
+                || (status != ShopStatus.XIANGZI_GET && status != ShopStatus.XIANGZI_PUT))
+            {
+                return true;
+            }
+
+            ShopShowMoneyMethod.Invoke(__instance, null);
+            ShopCurrentStatusField.SetValue(__instance, status);
+
+            ItemMenu itemMenu = __instance.ItemMenuObj.GetComponent<ItemMenu>();
+            Text infoText = __instance.InfoTextObj.GetComponent<Text>();
+            ItemSkillDetailPanelUI itemDetailPanel = __instance.ItemDetailPanelObj.GetComponent<ItemSkillDetailPanelUI>();
+            Toggle oneKeyToggle = __instance.OneKeyBuySellToggleObj != null
+                ? __instance.OneKeyBuySellToggleObj.GetComponent<Toggle>()
+                : null;
+
+            if (__instance.OneKeyBuySellToggleObj != null)
+            {
+                __instance.OneKeyBuySellToggleObj.SetActive(true);
+            }
+
+            if (status == ShopStatus.XIANGZI_GET)
+            {
+                infoText.text = string.Format(
+                    "请问您取出什么物品？当前总数{0}/{1}（已按品类与稀有度排序）",
+                    RuntimeData.Instance.XiangziCount,
+                    RuntimeData.Instance.MaxXiangziItemCount);
+
+                Dictionary<ItemInstance, int> sortedChest = SortItemsForDisplay(RuntimeData.Instance.Xiangzi);
+                itemMenu.Show(string.Empty, sortedChest, delegate(object obj)
+                {
+                    ItemInstance selected = obj as ItemInstance;
+                    if (selected == null)
+                    {
+                        return;
+                    }
+
+                    if (oneKeyToggle != null && oneKeyToggle.isOn)
+                    {
+                        RuntimeData.Instance.xiangziAddItem(selected, -1);
+                        RuntimeData.Instance.addItem(selected);
+                        AudioManager.Instance.PlayEffect("音效.装备");
+                        ShopShowMethod.Invoke(__instance, new object[] { ShopStatus.XIANGZI_GET });
+                        return;
+                    }
+
+                    itemDetailPanel.Show(selected, ItemDetailMode.Selectable, delegate
+                    {
+                        RuntimeData.Instance.xiangziAddItem(selected, -1);
+                        RuntimeData.Instance.addItem(selected);
+                        AudioManager.Instance.PlayEffect("音效.装备");
+                        ShopShowMethod.Invoke(__instance, new object[] { ShopStatus.XIANGZI_GET });
+                    });
+
+                    // Expose ConfirmButton2 as "箱内全部取出" for fast NG+ startup
+                    Transform btn2Tf = itemDetailPanel.transform.FindChild("ConfirmButton2");
+                    if (btn2Tf != null && RuntimeData.Instance.XiangziCount > 0)
+                    {
+                        btn2Tf.gameObject.SetActive(true);
+                        Transform txt2 = btn2Tf.FindChild("Text");
+                        if (txt2 != null)
+                        {
+                            Text t = txt2.GetComponent<Text>();
+                            if (t != null)
+                            {
+                                t.text = "箱内全部取出";
+                            }
+                        }
+
+                        CommonSettings.VoidCallBack withdrawAllCb = delegate
+                        {
+                            List<KeyValuePair<ItemInstance, int>> snapshot = new List<KeyValuePair<ItemInstance, int>>(RuntimeData.Instance.Xiangzi);
+                            for (int i = 0; i < snapshot.Count; i++)
+                            {
+                                ItemInstance itemInst = snapshot[i].Key;
+                                int cnt = snapshot[i].Value;
+                                if (itemInst != null && cnt > 0)
+                                {
+                                    RuntimeData.Instance.xiangziAddItem(itemInst, -cnt);
+                                    RuntimeData.Instance.addItem(itemInst, cnt);
+                                }
+                            }
+                            AudioManager.Instance.PlayEffect("音效.装备");
+                            ShopShowMethod.Invoke(__instance, new object[] { ShopStatus.XIANGZI_GET });
+                        };
+                        DetailConfirm2CallbackField.SetValue(itemDetailPanel, withdrawAllCb);
+                    }
+                });
+                return false;
+            }
+
+            // XIANGZI_PUT
+            infoText.text = string.Format(
+                "请问您要存入什么物品？当前总数{0}/{1}（已按品类与稀有度排序）",
+                RuntimeData.Instance.XiangziCount,
+                RuntimeData.Instance.MaxXiangziItemCount);
+            if (RuntimeData.Instance.XiangziCount >= RuntimeData.Instance.MaxXiangziItemCount)
+            {
+                infoText.text += "【已满，无法再存更多了】";
+            }
+
+            Dictionary<ItemInstance, int> sortedBag = SortItemsForDisplay(RuntimeData.Instance.Items);
+            itemMenu.Show(string.Empty, sortedBag, delegate(object obj)
+            {
+                if (RuntimeData.Instance.XiangziCount >= RuntimeData.Instance.MaxXiangziItemCount)
+                {
+                    return;
+                }
+
+                ItemInstance selected = obj as ItemInstance;
+                if (selected == null || selected.Type == ItemType.Mission || selected.Type == ItemType.Canzhang)
+                {
+                    return;
+                }
+
+                if (oneKeyToggle != null && oneKeyToggle.isOn)
+                {
+                    RuntimeData.Instance.xiangziAddItem(selected);
+                    RuntimeData.Instance.addItem(selected, -1);
+                    AudioManager.Instance.PlayEffect("音效.装备");
+                    ShopShowMethod.Invoke(__instance, new object[] { ShopStatus.XIANGZI_PUT });
+                    return;
+                }
+
+                itemDetailPanel.Show(selected, ItemDetailMode.Selectable, delegate
+                {
+                    RuntimeData.Instance.xiangziAddItem(selected);
+                    RuntimeData.Instance.addItem(selected, -1);
+                    AudioManager.Instance.PlayEffect("音效.装备");
+                    ShopShowMethod.Invoke(__instance, new object[] { ShopStatus.XIANGZI_PUT });
+                });
+            }, null, delegate(object obj)
+            {
+                ItemInstance itemInstance = obj as ItemInstance;
+                return itemInstance != null && itemInstance.Type != ItemType.Mission && itemInstance.Type != ItemType.Canzhang;
+            });
+
+            return false;
+        }
+
+        private static Dictionary<ItemInstance, int> SortItemsForDisplay(Dictionary<ItemInstance, int> source)
+        {
+            Dictionary<ItemInstance, int> sorted = new Dictionary<ItemInstance, int>();
+            if (source == null)
+            {
+                return sorted;
+            }
+
+            foreach (KeyValuePair<ItemInstance, int> kv in source
+                .Where(k => k.Key != null && k.Value > 0)
+                .OrderBy(k => GetItemTypeSortRank(k.Key.Type))
+                .ThenByDescending(k => k.Key.level)
+                .ThenBy(k => k.Key.Name, StringComparer.Ordinal))
+            {
+                sorted[kv.Key] = kv.Value;
+            }
+
+            return sorted;
+        }
+
+        private static int GetItemTypeSortRank(ItemType type)
+        {
+            switch (type)
+            {
+                case ItemType.Book: return 0;
+                case ItemType.TalentBook: return 1;
+                case ItemType.Weapon: return 2;
+                case ItemType.Armor: return 3;
+                case ItemType.Accessories: return 4;
+                case ItemType.Costa: return 5;
+                case ItemType.Special: return 6;
+                default: return 7;
             }
         }
     }
