@@ -75,13 +75,6 @@ namespace JyxRemasterMod.Patches
                             elem.SetAttribute("argvs", "青城内功" + argvs.Substring("青城心法".Length));
                             fixes++;
                         }
-                        // 九阴白骨爪 Lv20: "九阴白骨爪.九阴神爪" is an Aoyi, not a unique skill named "九阴神功.九阴神爪"
-                        else if (name == "powerup_uniqueskill" && argvs == "九阴神功.九阴神爪,50")
-                        {
-                            elem.SetAttribute("name", "powerup_aoyi");
-                            elem.SetAttribute("argvs", "九阴白骨爪.九阴神爪,50,0");
-                            fixes++;
-                        }
                         // 混元掌 Lv20: Aoyi boost erroneously tagged as powerup_skill instead of powerup_aoyi
                         else if (name == "powerup_skill" && argvs.StartsWith("混元掌奥义.劈石破玉拳,", StringComparison.Ordinal))
                         {
