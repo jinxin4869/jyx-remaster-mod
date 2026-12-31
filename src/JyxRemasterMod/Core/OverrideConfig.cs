@@ -32,6 +32,9 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<float> HanbingZhenqiRatePerLevel { get; }
         public ConfigEntry<bool> FixYufengIntegerDivision { get; }
 
+        // Content restoration (default ON)
+        public ConfigEntry<bool> EnableTiexueContentRestore { get; }
+
         // Quality of Life / v1.0.0.6 parity (default ON)
         public ConfigEntry<bool> EnableBattleSpeedBoost { get; }
         public ConfigEntry<float> BattleSpeedUpScale { get; }
@@ -171,6 +174,13 @@ namespace JyxRemasterMod.Core
                 "FixYufengIntegerDivision",
                 false,
                 "[B5-strict] Fix integer division in Yufeng crit-reduction (Level/30 -> floating point).");
+
+            // Content restoration (default ON)
+            EnableTiexueContentRestore = config.Bind(
+                "ContentRestore",
+                "EnableTiexueContentRestore",
+                true,
+                "Restore missing Tiejianmen content: add unimplemented Aoyi '铁剑门绝学.银河落九天' and place '铁血大旗功秘籍 / 真本' + MaxLevel unlocks on both Good and Evil Bixuejian story routes.");
 
             // Group C: v1.0.0.6 parity & QoL (default ON)
             EnableBattleSpeedBoost = config.Bind(
