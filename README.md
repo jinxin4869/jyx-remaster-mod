@@ -1,6 +1,6 @@
-# JyxRemasterMod (Unity 5 / BepInEx 5 Asset & XML Override Framework)
+# JyxRemasterMod (Unity 5 / BepInEx 5 Asset, XML & UI Remaster Framework)
 
-Unity 5 (Mono) 向けゲームを本体ファイル無改変のまま拡張するための、**BepInEx 5 + Harmony** ベースの C# プラグインおよび補助ツールです。
+Unity 5 (Mono) 向けゲームを本体ファイル無改変のまま拡張するための、**BepInEx 5 + Harmony** ベースの C# プラグインおよび単体テストプロジェクトです。
 
 > [!IMPORTANT]
 > **著作権および免責事項**
@@ -9,57 +9,77 @@ Unity 5 (Mono) 向けゲームを本体ファイル無改変のまま拡張す�
 > - ゲーム本体バイナリ、アセンブリ DLL、逆コンパイルコード、元画像・音声・シナリオ XML、およびそれらの加工派生物は本リポジトリに一切含みません。
 > - ビルドおよび動作検証には、利用者自身がローカルに保有するゲーム環境と BepInEx 5 (x86) が別途必要です。
 
-## 主な機能
+## 主な機能（v0.5.3）
 
 - **フォールバック付き外部グラフィック差し替え (`SpriteOverrideStore`)**
-  - `Mod/Maps/`, `Mod/BattleBg/`, `Mod/CGs/`, `Mod/Heads/`, `Mod/Icons/`, `Mod/Items/` 等に配置された画像のみメモリ上で高解像度 `Sprite` として読み込み、未配置の素材は元ゲームのアセットへ自動フォールバックします。
-  - 一度デコードした `Sprite` はキャッシュし、不要なディスク I/O を抑えます。
+  - `Mod/Maps/`, `Mod/BattleBg/`, `Mod/CGs/`, `Mod/Heads/`, `Mod/Icons/`, `Mod/Items/`, `Mod/UI/` に配置された画像のみメモリ上で高解像度 `Sprite` として読み込み、未配置の素材は元ゲームのアセットへ自動フォールバックします。
 - **ローカル XML 優先読み込み & オフライン起動対応 (`XmlOverrideStore`, `AssetBundlePatches`)**
-  - `Mod/Scripts/{name}.xml` が存在する場合はローカル UTF-8 XML を優先返却します。
-  - `xml` AssetBundle の取得先をローカル `StreamingAssets/xml` へ向けることで、オフライン環境でも安定動作します。
-- **設定ファイルによる機能 ON/OFF (`BepInEx/config/com.jyx.remaster.cfg`)**
-  - グラフィック上書き・XML 上書き・オフラインロード・詳細ログ出力・各バグ修正・QoL 機能を個別に切り替えられます。
-- **戦闘・進行バグ修正パッチ (`CombatBugFixPatches`, `BuffPatches`, `ProgressionPatches`, `SkillDataPatches`)**
-  - 整数除算による確率バフ 0% 化・吸内系の定力除算逆流バグ・バフ名誤記・特技のバフ延長失敗・内傷の逆回復・アイテム欄からの残章消費ミス・実績の武功上限表示漏れ・技／内功の死んだパッシブ 9 件を Harmony パッチで安全に修正します。
-  - プレイヤー有利な良性バグ（回復/集気の二重適用・寒冰真気・2周目以降の初回ストーリー解放ボーナスなど）はデフォルト維持とし、設定ファイルで厳密修正モードへ切り替えられます。
+  - `Mod/Scripts/{name}.xml` が存在する場合はローカル UTF-8 XML を優先返却し、`StreamingAssets/xml` のオフライン読み込みを強制します。
+- **世界観A（宋版書閣 · 宣紙墨韻）UI リマスター & ゲーム内 MOD 設定 (`SystemPanelRedesignPatches`, `AudioVolumePatches`, `UiTextScalePatches`)**
+  - オプション画面を宣紙・古銅枠・朱印基調へ刷新し、BGM / 効果音の個別音量スライダー・`文字大小`（标准 / 较大 / 超大 の全体連動）・`战斗倍速`・`周回经验`（自動補正 ON/OFF＋人物画面での倍率表示）・`箱子排序`・`奥义优先` をゲーム内から直接切り替えられます。
+- **戦闘・進行・安定性バグ修正パッチ (`CombatBugFixPatches`, `BuffPatches`, `ProgressionPatches`, `SkillDataPatches`, `StabilityAndBugFixPatches`)**
+  - 整数除算バグ・吸内定力逆流・バフ名誤記・特技バフ延長失敗・内傷逆回復・残章消費ミス・実績上限表示・死んだパッシブ 8 件を修正します。
+  - 監査で判明したセーブ非アトミック削除（一時ファイル＋1世代 `.bak` 保護）・洗练時の辞書キー破壊・ランダム効果生成の無限ループ・内功未装備時の Null 参照クラッシュ・天賦の技名誤記（`易经伐髓`→`如来千手法`、`射雕英雄`/`玲珑璇玑`→`九阴神功`/`九阴白骨爪`）・移動範囲探索の重み付き Dijkstra 化を実装しています。
 - **未実装コンテンツの補完 (`SkillDataPatches`, `LudingjiExpansionPatches`)**
-  - `铁血大旗功` Lv16 が参照する未実装奥義 `铁剑门绝学.银河落九天`（`碧落苍穹`・`碧落苍穹.落九天`・`铁剑剑法` 起動）を実行時 XML パッチで補完し、碧血剣の正線・邪線双方のストーリーライン上で `铁血大旗功秘籍` / 未配置だった `铁血大旗功真本` と上限解放を入手できるようにします。
-  - ローカルの `StreamingAssets/xml` に同梱されつつ未接続だった鹿鼎記拡張ルート全編（全 39 シナリオ：序章・新仲間 `双儿` 加入・朝廷分岐・少林寺出家・太后戦・嵩山胖頭陀戦・神龍島決戦＆蘇荃会話イベント・神龍教主ルート）と不足戦闘 6 件・NPC 定義・新奥義 `神龙绝学.化骨绵掌`・上位天賦書報酬を実行時に安全接続します。
-- **奥義システム改善・発動ロック＆UI 表示 (`AoyiPatches`)**
-  - バフなし奥義（14 種）が親技のバフを消去する問題を修正し、親技バフ継承＋15% 威力補正を付与します。
-  - 上位奥義・厳条件奥義を優先抽選するよう改善し、武学詳細画面へ **派生奥義・条件 `(√)/(×)`・現在発動確率** の表示および **奥義ロック切替ボタン** を追加します。
-- **v1.0.0.6 相当＆周回育成 QoL 機能 (`QualityOfLifePatches`)**
-  - 戦闘加速倍率の引き上げ（デフォルト `4.5x`）・初階難易度での残章ドロップ追加・松鼠旅館の箱容量拡張＆品種/レア度ソート・ワンクリック出し入れ＆一括取出・2 周目以降の経験値/武功熟練度ブーストを設定ファイルで調整できます。
+  - 未実装奥義 `铁剑门绝学.银河落九天` と `铁血大旗功秘籍 / 真本` の正線・邪線配置を補完します。
+  - ローカルの `StreamingAssets/xml` に同梱されつつ未接続だった鹿鼎記拡張ルート全編（全 39 シナリオ＋不足戦闘 6 件＋専用奥義 `神龙绝学.化骨绵掌`）を実行時に安全接続します。
+- **奥義システム改善＆周回育成 QoL (`AoyiPatches`, `QualityOfLifePatches`)**
+  - 無バフ奥義の親技バフ継承＋15% 補正、上位奥義優先、武学詳細での派生奥義・条件 `(√)/(×)`・実確率表示と奥義ピン留めを提供します。
+  - 戦闘高速化・初階難易度残章ドロップ・松鼠旅館の箱容量拡張＆品種/レア度ソート・`一键存取`・`箱内全部取出`・2周目以降の自動経験値ブーストを備えています。
 
 ## ディレクトリ構成
 
 ```text
-src/JyxRemasterMod/
-├── JyxRemasterMod.csproj         # .NET Framework 3.5 (Unity 5 Mono 互換) ビルド設定
-├── Plugin.cs                     # BepInEx エントリポイント
-├── Core/
-│   ├── OverrideConfig.cs         # BepInEx ConfigFile ラッパー（全機能 ON/OFF 管理）
-│   ├── SpriteOverrideStore.cs    # ローカル PNG/JPG デコード＆Sprite キャッシュ
-│   └── XmlOverrideStore.cs       # ローカル UTF-8 XML 上書きローダー
-└── Patches/
-    ├── AssetBundlePatches.cs     # AssetBundleManager 向け Harmony パッチ
-    ├── ResourcePatches.cs        # Resource 向け Harmony パッチ
-    ├── CombatBugFixPatches.cs    # 戦闘ロジック向け IL Transpiler / Postfix パッチ
-    ├── BuffPatches.cs            # ターン経過バフ・デバフ修正パッチ
-    ├── ProgressionPatches.cs     # 残章・周回武功上限・シナリオタイポ修正パッチ
-    ├── SkillDataPatches.cs       # 技・内功の死んだパッシブ＆鉄剣門未実装奥義の実行時パッチ
-    ├── LudingjiExpansionPatches.cs # 鹿鼎記・未公開拡張ルート全編（全39シナリオ＋専用奥義）の実行時接続パッチ
-    ├── AoyiPatches.cs            # 奥義優先抽選・奥義ロック切替・条件/実確率 UI 表示・無バフ奥義補正
-    └── QualityOfLifePatches.cs   # 戦闘高速化・初階残章ドロップ・箱ソート/一括取出・周回経験値ブースト
+├── PRODUCT.md                         # プロダクト前提・制約・対象画面の定義
+├── DESIGN.md                          # 世界観A（宋版書閣 · 宣紙墨韻）デザイントークン仕様
+├── src/JyxRemasterMod/
+│   ├── JyxRemasterMod.csproj          # .NET Framework 3.5 (Unity 5 Mono 互換) ビルド設定
+│   ├── Plugin.cs                      # BepInEx エントリポイント
+│   ├── Core/
+│   │   ├── HarmonyPatchLoader.cs      # クラス単位 try/catch の安全な Harmony 登録
+│   │   ├── OverrideConfig.cs          # BepInEx ConfigFile ラッパー（全機能 ON/OFF 管理）
+│   │   ├── SpriteOverrideStore.cs     # ローカル PNG/JPG デコード＆Sprite キャッシュ
+│   │   └── XmlOverrideStore.cs        # ローカル UTF-8 XML 上書きローダー
+│   ├── Logic/                         # Unity 非依存の純粋 C# ロジック層（単体テスト対象）
+│   │   ├── AtomicFileWriter.cs        # 一時ファイル＋.bak 保護付きセーブ書込
+│   │   ├── ItemSortKey.cs             # 品種・レア度降順・名称ソート比較器
+│   │   ├── MoveRangeSolver.cs         # 重み付き 11x4 盤面 Dijkstra 移動範囲探索
+│   │   ├── TalentSkillMatcher.cs      # 天賦・技名不一致の補完ルール判定
+│   │   └── UiTextScaleCalculator.cs   # グローバル文字サイズ倍率・上下限計算
+│   ├── UI/
+│   │   ├── ModTheme.cs                # 世界観A カラー定数＆手続き型 Sprite 生成
+│   │   └── UiControlFactory.cs        # Unity 5.1 uGUI 共通ビルダー（宣紙枠・スライダー等）
+│   ├── Services/
+│   │   ├── AudioVolumeService.cs      # BGM / 効果音の個別音量永続化と反映
+│   │   └── UiDisplaySettingsService.cs# グローバル文字サイズ永続化とリアルタイム更新
+│   └── Patches/
+│       ├── AssetBundlePatches.cs
+│       ├── ResourcePatches.cs
+│       ├── CombatBugFixPatches.cs
+│       ├── BuffPatches.cs
+│       ├── ProgressionPatches.cs
+│       ├── SkillDataPatches.cs
+│       ├── LudingjiExpansionPatches.cs
+│       ├── AoyiPatches.cs
+│       ├── QualityOfLifePatches.cs
+│       ├── StabilityAndBugFixPatches.cs
+│       ├── AudioVolumePatches.cs
+│       ├── SystemPanelRedesignPatches.cs
+│       └── UiTextScalePatches.cs
+└── tests/JyxRemasterMod.Tests/
+    ├── JyxRemasterMod.Tests.csproj    # .NET 8 単体テストランナー（Logic/ を直接検証）
+    └── Program.cs
 ```
 
-## ビルド手順（WSL2 Ubuntu / bash）
-
-環境変数 `JYX_GAME_DIR` にローカルのゲーム作業フォルダ（BepInEx 5 x86 導入済み）を指定してビルドします。
+## ビルド・テスト手順（WSL2 Ubuntu / bash）
 
 ```bash
+# プラグイン本体のビルド（ローカルのゲームフォルダを指定）
 export JYX_GAME_DIR="/mnt/c/Users/<user>/.../game"
 dotnet build src/JyxRemasterMod/JyxRemasterMod.csproj -c Release
+
+# Unity 非依存 Logic 層の単体テスト実行
+dotnet run --project tests/JyxRemasterMod.Tests/JyxRemasterMod.Tests.csproj -c Release
 ```
 
 ビルド出力の `JyxRemasterMod.dll` を `$(JYX_GAME_DIR)/BepInEx/plugins/JyxRemasterMod/` に配置してゲームを起動します。
