@@ -79,6 +79,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableBattleHudEnhancements { get; }
         public ConfigEntry<bool> EnableWorldMapMemoHud { get; }
         public ConfigEntry<bool> EnableUnifiedEscapeClose { get; }
+        public ConfigEntry<bool> EnableTianguanGuaranteedToken { get; }
+        public ConfigEntry<bool> TianguanGrantAllUnownedTokens { get; }
 
         public string ModRootPath { get; }
 
@@ -465,6 +467,18 @@ namespace JyxRemasterMod.Core
                 "EnableUnifiedEscapeClose",
                 true,
                 "[QoL] Allow pressing Esc to safely close Battle sub-modals (ItemDetail/RoleList/Log) and ShopUI/Chest overlays.");
+
+            EnableTianguanGuaranteedToken = config.Bind(
+                "QualityOfLife",
+                "EnableTianguanGuaranteedToken",
+                true,
+                "[Tianguan] Guarantee an unowned Tianguan certificate/token on clearing all 5 stages of 江湖异人 while keeping all original probability drops intact.");
+
+            TianguanGrantAllUnownedTokens = config.Bind(
+                "QualityOfLife",
+                "TianguanGrantAllUnownedTokens",
+                false,
+                "[Tianguan] When false (default), clearing 江湖异人 awards 1 unowned Tianguan token per clear; when true, awards all missing tokens at once.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

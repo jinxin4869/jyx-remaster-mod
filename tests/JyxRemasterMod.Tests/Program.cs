@@ -35,6 +35,8 @@ namespace JyxRemasterMod.Tests
             Run("BattleHudLogic prioritizes debuffs in compact overhead pills and appends remaining rounds to hover tooltips", TestBattleHudBuffFormatting);
             Run("WorldMapMemoLogic tracks Ludingji, Tiejianmen, Wudao rank, and per-round Hidden Boss claim status", TestWorldMapMemoEvaluation);
             Run("WorldMapMemoLogic counts actionable items accurately for top-left seal badge", TestWorldMapMemoActionableCount);
+            Run("TianguanRewardLogic awards next unowned Tianguan token in order and supports all-unowned mode", TestTianguanGuaranteedTokens);
+            Run("TianguanRewardLogic falls back cleanly when all 5 Tianguan tokens are already owned", TestTianguanAllOwnedFallback);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -408,6 +410,24 @@ namespace JyxRemasterMod.Tests
 
             MemoEntry[] r2Rank1BothClaimed = WorldMapMemoLogic.BuildEntries(2, 1, _ => false, true, true);
             Assert(WorldMapMemoLogic.CountActionable(r2Rank1BothClaimed) == 0, "Once both bosses claimed at Rank 1, actionable count must be 0");
+        }
+
+        private static void TestTianguanGuaranteedTokens()
+        {
+            HashSet<string> owned = new HashSet<string> { "天关.决战光明顶之证", "天关.林平之的复仇" };
+            string[] single = TianguanRewardLogic.PickGuaranteedTokens(t => owned.Contains(t), false, 0);
+            Assert(single.Length == 1 && single[0] == "天关.血战少室山", "Must pick next unowned token in order");
+
+            string[] allMissing = TianguanRewardLogic.PickGuaranteedTokens(t => owned.Contains(t), true, 0);
+            Assert(allMissing.Length == 3 && allMissing[0] == "天关.血战少室山" && allMissing[2] == "天关.越女剑",
+                "GrantAllUnowned mode must return all 3 remaining missing tokens");
+        }
+
+        private static void TestTianguanAllOwnedFallback()
+        {
+            string[] fallback = TianguanRewardLogic.PickGuaranteedTokens(_ => true, false, 3);
+            Assert(fallback.Length == 1 && fallback[0] == TianguanRewardLogic.AllTianguanTokens[3],
+                "When all 5 tokens are already owned, must still guarantee 1 token deterministically");
         }
     }
 }
