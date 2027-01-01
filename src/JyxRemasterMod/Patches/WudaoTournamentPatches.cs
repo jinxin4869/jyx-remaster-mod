@@ -543,6 +543,15 @@ namespace JyxRemasterMod.Patches
 
                 labels.Add("[[red:★【无限大乱斗・5v5】群侠总决战（胜得元宝+4、银10000）]]");
                 targetStories.Add("wudao_free_5v5_story");
+
+                if (Plugin.OverrideConfig.EnableHiddenBossEvents.Value)
+                {
+                    bool claimedMojia = HiddenBossSkillPatches.HasClaimedGroupThisRound(BossSkillGroup.Mojia);
+                    labels.Add(claimedMojia
+                        ? "【已领赏・隐藏强敌】魔君残影（5v3・墨家试炼切磋）"
+                        : "[[red:★【隐藏强敌・墨家试炼】魔君残影（5v3・本周目限领墨家绝学×1）]]");
+                    targetStories.Add(HiddenBossSkillPatches.MojunBattleStory);
+                }
             }
 
             // Allow re-challenging any already-cleared tier for fun/practice

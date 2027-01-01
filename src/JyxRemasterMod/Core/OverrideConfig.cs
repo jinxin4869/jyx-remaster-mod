@@ -56,6 +56,9 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<int> MasterScrollCrazyRound { get; }
         public ConfigEntry<int> MasterScrollNormalRound { get; }
         public ConfigEntry<bool> EnableNpcSkillExpansion { get; }
+        public ConfigEntry<bool> EnableHiddenBossEvents { get; }
+        public ConfigEntry<int> MojunShadowBaseHp { get; }
+        public ConfigEntry<int> HeiyanBossBaseHp { get; }
 
         // Quality of Life / v1.0.0.6 parity (default ON)
         public ConfigEntry<bool> EnableBattleSpeedBoost { get; }
@@ -332,6 +335,24 @@ namespace JyxRemasterMod.Core
                 "EnableNpcSkillExpansion",
                 true,
                 "Add obtainable manuals/true manuals and Wudao VIP Canzhang scrolls for 17 previously unobtainable NPC skills and revive 8 dead vanilla Aoyis.");
+
+            EnableHiddenBossEvents = config.Bind(
+                "ContentRestore",
+                "EnableHiddenBossEvents",
+                true,
+                "Enable the 2 hidden endgame bosses (Wudao Rank 1 Mojun Shadow & Round 2+ Heimuya Secret Cave Heiyan Envoy) awarding 7 exclusive Mojia/Heiyan manuals or Canzhang once per Round.");
+
+            MojunShadowBaseHp = config.Bind(
+                "ContentRestore",
+                "MojunShadowBaseHp",
+                35000,
+                "Base MaxHP of the Wudao Rank 1 hidden boss Mojun Shadow before NG+ round/mode scaling (range 5000..200000).");
+
+            HeiyanBossBaseHp = config.Bind(
+                "ContentRestore",
+                "HeiyanBossBaseHp",
+                20000,
+                "Base MaxHP of the Heimuya Secret Cave hidden boss Heiyan Envoy before NG+ round/mode scaling (range 5000..200000).");
 
             // Group C: v1.0.0.6 parity & QoL (default ON)
             EnableBattleSpeedBoost = config.Bind(

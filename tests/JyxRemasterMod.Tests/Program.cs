@@ -28,6 +28,9 @@ namespace JyxRemasterMod.Tests
             Run("WudaoTournamentLogic serializes and parses locked character key sets cleanly", TestWudaoLockedRoleSerialization);
             Run("NpcSkillCatalog defines 19 manuals including symmetric Good/Evil Hanbing True Manuals", TestNpcSkillManualCatalog);
             Run("NpcSkillCatalog maps all 17 Canzhang scrolls across VIP1-VIP3 and enforces Lv20 Zhou Botong 2nd fight", TestNpcSkillCanzhangAndZhouGate);
+            Run("HiddenBossSkillLogic partitions 5 Mojia and 2 Heiyan exclusive Lv12 manuals", TestHiddenBossCatalog);
+            Run("HiddenBossSkillLogic enforces Male=Moyang, Female=Moyin, Neutral(阉人)=Both equip rules", TestHiddenBossGenderAndEunuchRule);
+            Run("HiddenBossSkillLogic tracks separate per-round claim keys and clamps configurable boss HP", TestHiddenBossClaimAndHpClamp);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -300,6 +303,52 @@ namespace JyxRemasterMod.Tests
             Assert(NpcSkillCatalog.CanChallengeSeriousZhouBotong(true, 20), "Lv20 after 1st win unlocks 2nd Zhou Botong fight");
             Assert(NpcSkillCatalog.GetOnceEverStoryUnlockKey("七伤拳") == "jyx_mod_story_unlock_七伤拳",
                 "Once-ever story unlock key must be deterministic");
+        }
+
+        private static void TestHiddenBossCatalog()
+        {
+            Assert(HiddenBossSkillLogic.AllSpecs.Length == 7, "Expected 7 hidden-boss exclusive skills");
+            HiddenBossSkillSpec[] mojia = HiddenBossSkillLogic.GetSpecsByGroup(BossSkillGroup.Mojia);
+            HiddenBossSkillSpec[] heiyan = HiddenBossSkillLogic.GetSpecsByGroup(BossSkillGroup.Heiyan);
+            Assert(mojia.Length == 5, "Mojia group must have 5 skills");
+            Assert(heiyan.Length == 2, "Heiyan group must have 2 skills");
+            for (int i = 0; i < HiddenBossSkillLogic.AllSpecs.Length; i++)
+            {
+                HiddenBossSkillSpec s = HiddenBossSkillLogic.AllSpecs[i];
+                Assert(s.TeachMaxLevel == 12, "Hidden boss manual must teach Lv12: " + s.ManualItemName);
+                Assert(s.CanzhangItemName == s.SkillName + "残章", "Canzhang suffix mismatch for " + s.SkillName);
+            }
+        }
+
+        private static void TestHiddenBossGenderAndEunuchRule()
+        {
+            // Male (isFemale=false, isEunuch=false) -> 墨阳 OK, 墨阴 NG
+            Assert(HiddenBossSkillLogic.CanRoleEquipManual("墨阳神功秘本", false, false), "Male must be able to equip 墨阳神功秘本");
+            Assert(!HiddenBossSkillLogic.CanRoleEquipManual("墨阴神功秘本", false, false), "Male must NOT equip 墨阴神功秘本");
+
+            // Female (isFemale=true, isEunuch=false) -> 墨阴 OK, 墨阳 NG
+            Assert(HiddenBossSkillLogic.CanRoleEquipManual("墨阴神功秘本", true, false), "Female must be able to equip 墨阴神功秘本");
+            Assert(!HiddenBossSkillLogic.CanRoleEquipManual("墨阳神功秘本", true, false), "Female must NOT equip 墨阳神功秘本");
+
+            // Neutral / Eunuch (isEunuch=true) -> BOTH OK regardless of Female flag
+            Assert(HiddenBossSkillLogic.CanRoleEquipManual("墨阳神功秘本", false, true), "Eunuch must be able to equip 墨阳神功秘本");
+            Assert(HiddenBossSkillLogic.CanRoleEquipManual("墨阴神功秘本", false, true), "Eunuch must be able to equip 墨阴神功秘本");
+            Assert(HiddenBossSkillLogic.CanRoleEquipManual("墨阳神功秘本", true, true), "Eunuch (female flag) must be able to equip 墨阳神功秘本");
+
+            // Non-gendered manuals -> Everyone OK
+            Assert(HiddenBossSkillLogic.CanRoleEquipManual("墨拳秘本", true, false), "Non-gendered manual must allow everyone");
+            Assert(HiddenBossSkillLogic.CanRoleEquipManual("黑炎心法秘本", false, false), "Non-gendered manual must allow everyone");
+            Assert(HiddenBossSkillLogic.GetGenderRequirementText("墨阴神功秘本").Contains("阉人"), "EquipCase hint must mention 阉人");
+        }
+
+        private static void TestHiddenBossClaimAndHpClamp()
+        {
+            Assert(HiddenBossSkillLogic.GetRewardClaimKey(BossSkillGroup.Mojia) != HiddenBossSkillLogic.GetRewardClaimKey(BossSkillGroup.Heiyan),
+                "Mojia and Heiyan must use separate per-round claim keys");
+            Assert(HiddenBossSkillLogic.ClampBossHp(35000, 35000) == 35000, "Valid HP must stay unchanged");
+            Assert(HiddenBossSkillLogic.ClampBossHp(0, 20000) == 20000, "Zero HP must fall back to default");
+            Assert(HiddenBossSkillLogic.ClampBossHp(100, 20000) == HiddenBossSkillLogic.MinBossBaseHp, "Too low HP must clamp to min");
+            Assert(HiddenBossSkillLogic.ClampBossHp(999999, 35000) == HiddenBossSkillLogic.MaxBossBaseHp, "Too high HP must clamp to max");
         }
     }
 }
