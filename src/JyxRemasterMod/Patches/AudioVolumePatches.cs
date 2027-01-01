@@ -38,6 +38,7 @@ namespace JyxRemasterMod.Patches
         }
 
         [HarmonyPostfix]
+        [HarmonyPriority(Priority.Low)]
         [HarmonyPatch(typeof(SystemPanelUI), nameof(SystemPanelUI.Show))]
         private static void SystemPanelShowPostfix(SystemPanelUI __instance)
         {
@@ -118,15 +119,17 @@ namespace JyxRemasterMod.Patches
 
             Slider slider;
             Text valueText;
+            bool onLightSurface = Plugin.OverrideConfig.EnableWorldAUiRedesign.Value;
             GameObject rowObj = UiControlFactory.CreateLabeledSliderRow(
                 panel.transform,
                 panel.gameObject.layer,
                 rowName,
                 font,
                 fontSize,
-                185f,
+                168f,
                 out slider,
-                out valueText);
+                out valueText,
+                onLightSurface);
 
             Toggle toggle = toggleTf.GetComponent<Toggle>();
             slider.onValueChanged.AddListener(delegate(float val)
@@ -258,7 +261,10 @@ namespace JyxRemasterMod.Patches
                 {
                     int pct = Mathf.RoundToInt(Mathf.Clamp01(volume) * 100f);
                     pctText.text = isOn ? (pct + "%") : "静音";
-                    pctText.color = isOn ? ModTheme.TextPrimary : ModTheme.TextMuted;
+                    bool onLight = Plugin.OverrideConfig.EnableWorldAUiRedesign.Value;
+                    pctText.color = onLight
+                        ? (isOn ? ModTheme.InkTextPrimary : ModTheme.InkTextSecondary)
+                        : (isOn ? ModTheme.IvoryText : ModTheme.ParchmentMutedText);
                 }
             }
         }

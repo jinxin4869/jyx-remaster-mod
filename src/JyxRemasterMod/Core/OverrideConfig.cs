@@ -59,6 +59,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<float> NgPlusExpMaxMultiplier { get; }
         public ConfigEntry<int> ZhoumuPerMaxLevelBonus { get; }
         public ConfigEntry<bool> EnableVolumeSliders { get; }
+        public ConfigEntry<bool> EnableWorldAUiRedesign { get; }
+        public ConfigEntry<bool> EnableGlobalTextScale { get; }
 
         public string ModRootPath { get; }
 
@@ -325,6 +327,18 @@ namespace JyxRemasterMod.Core
                 "EnableVolumeSliders",
                 true,
                 "[Audio] Add BGM and SFX volume slider bars directly beside the Music and Sound Effect toggles on the Options screen.");
+
+            EnableWorldAUiRedesign = config.Bind(
+                "UI",
+                "EnableWorldAUiRedesign",
+                true,
+                "[UI] Apply World A (Song-Edition Xuan Paper & Ink) redesign with in-game MOD settings on the Options screen.");
+
+            EnableGlobalTextScale = config.Bind(
+                "UI",
+                "EnableGlobalTextScale",
+                true,
+                "[UI] Apply the user-selected global text scale (标准 / 较大 / 超大) across dialogue, detail panels, and Options.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

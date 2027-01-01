@@ -17,6 +17,7 @@ namespace JyxRemasterMod.Tests
             Run("MoveRangeSolver ignores enemy ZOC when Qinggong Master is active", TestMoveRangeQinggongMaster);
             Run("TalentSkillMatcher repairs Shaolin Rulai Qianshou and Jiuyin typos without double-applying", TestTalentSkillMatcher);
             Run("AtomicFileWriter creates directories, writes content, and preserves .bak backup", TestAtomicFileWriter);
+            Run("UiTextScaleCalculator scales standard, large, extra-large and clamps bounds", TestUiTextScaleCalculator);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -133,6 +134,16 @@ namespace JyxRemasterMod.Tests
                     Directory.Delete(tempDir, true);
                 }
             }
+        }
+
+        private static void TestUiTextScaleCalculator()
+        {
+            Assert(UiTextScaleCalculator.NormalizeMode(-3) == UiTextScaleCalculator.ModeStandard, "Negative mode must clamp to Standard");
+            Assert(UiTextScaleCalculator.NormalizeMode(99) == UiTextScaleCalculator.ModeExtraLarge, "Oversized mode must clamp to ExtraLarge");
+            Assert(UiTextScaleCalculator.ComputeScaledFontSize(20, UiTextScaleCalculator.ModeStandard) == 20, "Standard mode must preserve base size");
+            Assert(UiTextScaleCalculator.ComputeScaledFontSize(20, UiTextScaleCalculator.ModeLarge) == 23, "Large mode must scale 20 -> 23");
+            Assert(UiTextScaleCalculator.ComputeScaledFontSize(20, UiTextScaleCalculator.ModeExtraLarge) == 26, "ExtraLarge mode must scale 20 -> 26");
+            Assert(UiTextScaleCalculator.ComputeScaledFontSize(40, UiTextScaleCalculator.ModeExtraLarge, 12, 34) == 34, "Must clamp at configured maxSize");
         }
     }
 }

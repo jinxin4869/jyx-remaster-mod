@@ -3,20 +3,44 @@ using UnityEngine;
 namespace JyxRemasterMod.UI
 {
     /// <summary>
-    /// Centralized palette and procedural sprite cache for MOD-generated uGUI controls.
+    /// World A (宋版書閣 · 宣紙墨韻) design tokens and procedural sprite cache for Unity 5.1 uGUI.
     /// </summary>
     internal static class ModTheme
     {
-        public static readonly Color TrackBackground = new Color(0.08f, 0.08f, 0.10f, 0.82f);
-        public static readonly Color TrackBorder = new Color(0.84f, 0.72f, 0.48f, 0.85f);
-        public static readonly Color FillActive = new Color(0.86f, 0.66f, 0.28f, 0.96f);
-        public static readonly Color FillMuted = new Color(0.45f, 0.45f, 0.48f, 0.65f);
-        public static readonly Color HandleActive = new Color(0.98f, 0.94f, 0.82f, 1.0f);
-        public static readonly Color HandleMuted = new Color(0.65f, 0.65f, 0.68f, 0.90f);
-        public static readonly Color HandleOutline = new Color(0.10f, 0.08f, 0.05f, 0.95f);
-        public static readonly Color TextPrimary = Color.white;
-        public static readonly Color TextMuted = new Color(0.75f, 0.75f, 0.78f, 0.85f);
-        public static readonly Color TextOutline = new Color(0f, 0f, 0f, 0.90f);
+        // Surfaces
+        public static readonly Color ScrimDark = new Color(0.102f, 0.078f, 0.059f, 0.46f);
+        public static readonly Color XuanPaper = new Color(0.902f, 0.855f, 0.753f, 0.94f);
+        public static readonly Color XuanPaperSub = new Color(0.863f, 0.808f, 0.698f, 0.93f);
+        public static readonly Color ChromeInk = new Color(0.133f, 0.110f, 0.086f, 0.93f);
+
+        // Borders & Accents
+        public static readonly Color BronzeOuter = new Color(0.345f, 0.259f, 0.165f, 0.95f);
+        public static readonly Color GoldInner = new Color(0.722f, 0.573f, 0.329f, 0.88f);
+        public static readonly Color CinnabarSeal = new Color(0.620f, 0.227f, 0.176f, 0.96f);
+        public static readonly Color CeladonAction = new Color(0.227f, 0.337f, 0.298f, 0.96f);
+        public static readonly Color WalnutNeutral = new Color(0.267f, 0.212f, 0.157f, 0.95f);
+
+        // Typography
+        public static readonly Color InkTextPrimary = new Color(0.149f, 0.118f, 0.086f, 1.00f);
+        public static readonly Color InkTextSecondary = new Color(0.369f, 0.306f, 0.235f, 1.00f);
+        public static readonly Color CinnabarHeading = new Color(0.541f, 0.180f, 0.141f, 1.00f);
+        public static readonly Color IvoryText = new Color(0.965f, 0.933f, 0.855f, 1.00f);
+        public static readonly Color ParchmentMutedText = new Color(0.855f, 0.812f, 0.725f, 0.92f);
+
+        // Interactive controls (Sliders & Pills)
+        public static readonly Color TrackBackground = new Color(0.212f, 0.169f, 0.129f, 0.94f);
+        public static readonly Color TrackBorder = new Color(0.659f, 0.525f, 0.306f, 0.92f);
+        public static readonly Color FillActive = new Color(0.690f, 0.447f, 0.176f, 0.98f);
+        public static readonly Color FillMuted = new Color(0.470f, 0.445f, 0.415f, 0.65f);
+        public static readonly Color HandleActive = new Color(0.965f, 0.933f, 0.855f, 1.00f);
+        public static readonly Color HandleMuted = new Color(0.680f, 0.655f, 0.620f, 0.90f);
+        public static readonly Color HandleOutline = new Color(0.149f, 0.118f, 0.086f, 0.95f);
+
+        public static readonly Color PillActiveBg = CinnabarSeal;
+        public static readonly Color PillInactiveBg = new Color(0.204f, 0.165f, 0.133f, 0.90f);
+        public static readonly Color TextPrimary = InkTextPrimary;
+        public static readonly Color TextMuted = InkTextSecondary;
+        public static readonly Color TextOutline = new Color(0f, 0f, 0f, 0.85f);
 
         private static Sprite _solidSprite;
 

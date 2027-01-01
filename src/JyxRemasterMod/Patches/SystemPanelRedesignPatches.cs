@@ -1,0 +1,461 @@
+using System;
+using HarmonyLib;
+using JyGame;
+using JyxRemasterMod.Logic;
+using JyxRemasterMod.Services;
+using JyxRemasterMod.UI;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace JyxRemasterMod.Patches
+{
+    /// <summary>
+    /// World A (宋版書閣 · 宣紙墨韻) redesign for SystemPanelUI:
+    /// - Adds a subtle dark ink scrim + framed Xuan-paper panel with cinnabar key-fret corners.
+    /// - Restyles vanilla checkboxes &amp; labels for crisp dark-ink contrast on Xuan paper.
+    /// - Adds an in-game MOD Settings column (文字大小, 战斗倍速, 周回经验, 箱子排序, 奥义优先).
+    /// - Restyles the clashing bottom icons (主菜单 / 读档 / 存档) and 返回游戏 into cohesive wuxia buttons.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class SystemPanelRedesignPatches
+    {
+        private const string ScrimName = "JyxMod_WorldAScrim";
+        private const string CardName = "JyxMod_WorldACard";
+        private const string ModSectionName = "JyxMod_SettingsColumn";
+
+        private static readonly float[] BattleSpeedPresets = { 1.0f, 3.0f, 4.5f, 6.0f };
+        private static readonly string[] BattleSpeedLabels = { "1x", "3x", "4.5x", "6x" };
+
+        private static readonly float[] NgPlusExpPresets = { 0.0f, 0.5f, 1.0f };
+        private static readonly string[] NgPlusExpLabels = { "1.0x", "1.5x", "2.0x" };
+
+        private static readonly string[] TextScaleLabels = { "标准", "较大", "超大" };
+        private static readonly string[] OffOnLabels = { "关", "开" };
+
+        // Cached references for the active SystemPanelUI instance
+        private static SystemPanelUI _cachedPanel;
+        private static Image[] _textScaleBgs;
+        private static Text[] _textScaleTxts;
+        private static Image[] _speedBgs;
+        private static Text[] _speedTxts;
+        private static Image[] _expBgs;
+        private static Text[] _expTxts;
+        private static Image[] _chestBgs;
+        private static Text[] _chestTxts;
+        private static Image[] _aoyiBgs;
+        private static Text[] _aoyiTxts;
+
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.High)]
+        [HarmonyPatch(typeof(SystemPanelUI), nameof(SystemPanelUI.Show))]
+        private static void SystemPanelShowRedesignPostfix(SystemPanelUI __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableWorldAUiRedesign.Value || __instance == null)
+            {
+                return;
+            }
+
+            ApplyWorldALayout(__instance);
+            SyncAllModRows();
+        }
+
+        private static void ApplyWorldALayout(SystemPanelUI panel)
+        {
+            Transform root = panel.transform;
+            int layer = panel.gameObject.layer;
+
+            Transform togglesRoot = root.FindChild("Toggles");
+            Font uiFont = ResolveGameFont(togglesRoot);
+
+            // 1. Backdrop scrim & main Xuan-paper card behind vanilla controls
+            if (root.FindChild(ScrimName) == null)
+            {
+                GameObject scrim = UiControlFactory.CreateFullScreenScrim(root, layer, ScrimName, ModTheme.ScrimDark);
+                scrim.transform.SetSiblingIndex(0);
+            }
+
+            Transform cardTf = root.FindChild(CardName);
+            if (cardTf == null)
+            {
+                GameObject card = UiControlFactory.CreateXuanPaperCard(
+                    root,
+                    layer,
+                    CardName,
+                    new Vector2(0f, -8f),
+                    new Vector2(960f, 350f));
+                card.transform.SetSiblingIndex(1);
+
+                UiControlFactory.CreateSectionHeader(
+                    card.transform,
+                    layer,
+                    "LeftSectionHeader",
+                    "系统与音频",
+                    uiFont,
+                    new Vector2(-446f, 144f),
+                    438f);
+
+                UiControlFactory.CreateVerticalDivider(card.transform, layer, "CenterDivider", 20f, 294f);
+
+                UiControlFactory.CreateSectionHeader(
+                    card.transform,
+                    layer,
+                    "RightSectionHeader",
+                    "重制版设定 (MOD)",
+                    uiFont,
+                    new Vector2(46f, 144f),
+                    400f);
+
+                cardTf = card.transform;
+            }
+
+            // 2. Align & restyle vanilla toggles inside the left half of the Xuan-paper card
+            if (togglesRoot != null)
+            {
+                RectTransform togglesRt = togglesRoot as RectTransform;
+                if (togglesRt != null)
+                {
+                    togglesRt.anchoredPosition = new Vector2(0f, 0f);
+                }
+
+                string[] toggleOrder =
+                {
+                    "BattleTipToggle",
+                    "AutoSaveToggle",
+                    "AutoBattleToggle",
+                    "MusicToggle",
+                    "EffectToggle"
+                };
+
+                for (int i = 0; i < toggleOrder.Length; i++)
+                {
+                    Transform tf = togglesRoot.FindChild(toggleOrder[i]);
+                    if (tf == null)
+                    {
+                        continue;
+                    }
+
+                    RectTransform trt = tf as RectTransform;
+                    if (trt != null)
+                    {
+                        trt.anchoredPosition = new Vector2(-360f, 88f - i * 52f);
+                    }
+
+                    RestyleVanillaToggle(tf);
+                }
+            }
+
+            // 3. Build right-column MOD settings once per panel instance
+            if (root.FindChild(ModSectionName) == null || _cachedPanel != panel)
+            {
+                Transform existing = root.FindChild(ModSectionName);
+                if (existing != null)
+                {
+                    UnityEngine.Object.Destroy(existing.gameObject);
+                }
+
+                _cachedPanel = panel;
+                BuildModSettingsColumn(root, layer, uiFont);
+            }
+
+            // 4. Restyle bottom action buttons & hotkey text
+            Transform hotKeyTf = root.FindChild("_hotKeySuggestText");
+            if (hotKeyTf != null)
+            {
+                RectTransform hrt = hotKeyTf as RectTransform;
+                if (hrt != null)
+                {
+                    hrt.anchorMin = new Vector2(0.5f, 0.5f);
+                    hrt.anchorMax = new Vector2(0.5f, 0.5f);
+                    hrt.pivot = new Vector2(0f, 0.5f);
+                    hrt.anchoredPosition = new Vector2(-478f, -242f);
+                    hrt.sizeDelta = new Vector2(460f, 38f);
+                }
+
+                Text ht = hotKeyTf.GetComponent<Text>();
+                if (ht != null)
+                {
+                    ht.alignment = TextAnchor.MiddleLeft;
+                    ht.color = ModTheme.IvoryText;
+                    ht.fontSize = 18;
+                }
+            }
+
+            UiControlFactory.RestyleActionButton(
+                root.FindChild("MenuButton"),
+                new Vector2(60f, -242f),
+                new Vector2(148f, 54f),
+                ModTheme.WalnutNeutral,
+                "主菜单");
+
+            UiControlFactory.RestyleActionButton(
+                root.FindChild("LoadButton"),
+                new Vector2(226f, -242f),
+                new Vector2(148f, 54f),
+                ModTheme.CeladonAction,
+                "读 档");
+
+            UiControlFactory.RestyleActionButton(
+                root.FindChild("SaveButton"),
+                new Vector2(392f, -242f),
+                new Vector2(148f, 54f),
+                ModTheme.CinnabarSeal,
+                "存 档");
+
+            UiControlFactory.RestyleActionButton(
+                root.FindChild("CancelButton"),
+                new Vector2(400f, 232f),
+                new Vector2(160f, 48f),
+                ModTheme.ChromeInk,
+                "返回游戏");
+
+            // Keep ConfirmPanel & DebugConsole on top of everything
+            Transform confirmTf = root.FindChild("ConfirmPanel");
+            if (confirmTf != null)
+            {
+                confirmTf.SetAsLastSibling();
+            }
+
+            if (Plugin.OverrideConfig.EnableGlobalTextScale.Value)
+            {
+                UiDisplaySettingsService.ApplyToHierarchy(root, 34);
+            }
+        }
+
+        private static void BuildModSettingsColumn(Transform root, int layer, Font uiFont)
+        {
+            GameObject col = new GameObject(ModSectionName, typeof(RectTransform));
+            col.layer = layer;
+            col.transform.SetParent(root, false);
+
+            RectTransform colRt = col.GetComponent<RectTransform>();
+            colRt.anchorMin = new Vector2(0.5f, 0.5f);
+            colRt.anchorMax = new Vector2(0.5f, 0.5f);
+            colRt.pivot = new Vector2(0.5f, 0.5f);
+            colRt.anchoredPosition = Vector2.zero;
+            colRt.sizeDelta = Vector2.zero;
+
+            const float startX = 46f;
+            const float labelW = 112f;
+            const float pillsW = 278f;
+
+            // Row 0: Global UI Text Scale (标准 / 较大 / 超大)
+            UiControlFactory.CreateSegmentedRow(
+                col.transform,
+                layer,
+                "Row_TextScale",
+                "文字大小",
+                TextScaleLabels,
+                uiFont,
+                new Vector2(startX, 88f),
+                labelW,
+                pillsW,
+                delegate(int idx)
+                {
+                    UiDisplaySettingsService.TextScaleMode = idx;
+                    AudioManager.Instance.PlayEffect("音效.装备");
+                    SyncAllModRows();
+                },
+                out _textScaleBgs,
+                out _textScaleTxts);
+
+            // Row 1: Battle Speed-Up Scale (1x / 3x / 4.5x / 6x)
+            UiControlFactory.CreateSegmentedRow(
+                col.transform,
+                layer,
+                "Row_BattleSpeed",
+                "战斗倍速",
+                BattleSpeedLabels,
+                uiFont,
+                new Vector2(startX, 36f),
+                labelW,
+                pillsW,
+                delegate(int idx)
+                {
+                    float chosen = BattleSpeedPresets[idx];
+                    Plugin.OverrideConfig.EnableBattleSpeedBoost.Value = chosen > 1.05f;
+                    Plugin.OverrideConfig.BattleSpeedUpScale.Value = chosen;
+                    AudioManager.Instance.PlayEffect("音效.装备");
+                    SyncAllModRows();
+                },
+                out _speedBgs,
+                out _speedTxts);
+
+            // Row 2: NG+ EXP Boost (1.0x / 1.5x / 2.0x)
+            UiControlFactory.CreateSegmentedRow(
+                col.transform,
+                layer,
+                "Row_NgPlusExp",
+                "周回经验",
+                NgPlusExpLabels,
+                uiFont,
+                new Vector2(startX, -16f),
+                labelW,
+                pillsW,
+                delegate(int idx)
+                {
+                    float bonus = NgPlusExpPresets[idx];
+                    Plugin.OverrideConfig.EnableNgPlusExpBoost.Value = bonus > 0.01f;
+                    if (bonus > 0.01f)
+                    {
+                        Plugin.OverrideConfig.NgPlusExpBonusPerRound.Value = bonus;
+                    }
+                    AudioManager.Instance.PlayEffect("音效.装备");
+                    SyncAllModRows();
+                },
+                out _expBgs,
+                out _expTxts);
+
+            // Row 3: Chest Sort & Fast Transfer (关 / 开)
+            UiControlFactory.CreateSegmentedRow(
+                col.transform,
+                layer,
+                "Row_ChestSort",
+                "箱子排序",
+                OffOnLabels,
+                uiFont,
+                new Vector2(startX, -68f),
+                labelW,
+                pillsW,
+                delegate(int idx)
+                {
+                    Plugin.OverrideConfig.EnableChestSortAndFastTransfer.Value = (idx == 1);
+                    AudioManager.Instance.PlayEffect("音效.装备");
+                    SyncAllModRows();
+                },
+                out _chestBgs,
+                out _chestTxts);
+
+            // Row 4: Smart Aoyi Priority & Pin (关 / 开)
+            UiControlFactory.CreateSegmentedRow(
+                col.transform,
+                layer,
+                "Row_AoyiPriority",
+                "奥义优先",
+                OffOnLabels,
+                uiFont,
+                new Vector2(startX, -120f),
+                labelW,
+                pillsW,
+                delegate(int idx)
+                {
+                    Plugin.OverrideConfig.EnableAoyiPriorityAndPin.Value = (idx == 1);
+                    AudioManager.Instance.PlayEffect("音效.装备");
+                    SyncAllModRows();
+                },
+                out _aoyiBgs,
+                out _aoyiTxts);
+        }
+
+        private static void SyncAllModRows()
+        {
+            UiControlFactory.SyncSegmentedSelection(
+                _textScaleBgs,
+                _textScaleTxts,
+                UiDisplaySettingsService.TextScaleMode);
+
+            int speedIdx = 0;
+            if (Plugin.OverrideConfig.EnableBattleSpeedBoost.Value)
+            {
+                float cur = Plugin.OverrideConfig.BattleSpeedUpScale.Value;
+                float bestDiff = float.MaxValue;
+                for (int i = 0; i < BattleSpeedPresets.Length; i++)
+                {
+                    float diff = Math.Abs(BattleSpeedPresets[i] - cur);
+                    if (diff < bestDiff)
+                    {
+                        bestDiff = diff;
+                        speedIdx = i;
+                    }
+                }
+            }
+            UiControlFactory.SyncSegmentedSelection(_speedBgs, _speedTxts, speedIdx);
+
+            int expIdx = 0;
+            if (Plugin.OverrideConfig.EnableNgPlusExpBoost.Value)
+            {
+                float bonus = Plugin.OverrideConfig.NgPlusExpBonusPerRound.Value;
+                expIdx = bonus >= 0.75f ? 2 : 1;
+            }
+            UiControlFactory.SyncSegmentedSelection(_expBgs, _expTxts, expIdx);
+
+            UiControlFactory.SyncSegmentedSelection(
+                _chestBgs,
+                _chestTxts,
+                Plugin.OverrideConfig.EnableChestSortAndFastTransfer.Value ? 1 : 0);
+
+            UiControlFactory.SyncSegmentedSelection(
+                _aoyiBgs,
+                _aoyiTxts,
+                Plugin.OverrideConfig.EnableAoyiPriorityAndPin.Value ? 1 : 0);
+        }
+
+        private static void RestyleVanillaToggle(Transform toggleTf)
+        {
+            Transform bgTf = toggleTf.FindChild("Background");
+            if (bgTf != null)
+            {
+                Image bgImg = bgTf.GetComponent<Image>();
+                if (bgImg != null)
+                {
+                    bgImg.sprite = ModTheme.GetSolidSprite();
+                    bgImg.color = ModTheme.WalnutNeutral;
+                }
+
+                Outline bgOutline = bgTf.GetComponent<Outline>();
+                if (bgOutline == null)
+                {
+                    bgOutline = bgTf.gameObject.AddComponent<Outline>();
+                }
+                bgOutline.effectColor = ModTheme.GoldInner;
+                bgOutline.effectDistance = new Vector2(1.2f, -1.2f);
+
+                Transform checkTf = bgTf.FindChild("Checkmark");
+                if (checkTf != null)
+                {
+                    Image checkImg = checkTf.GetComponent<Image>();
+                    if (checkImg != null)
+                    {
+                        checkImg.color = ModTheme.CinnabarSeal;
+                    }
+                }
+            }
+
+            Transform labelTf = toggleTf.FindChild("Label");
+            if (labelTf != null)
+            {
+                Text labelText = labelTf.GetComponent<Text>();
+                if (labelText != null)
+                {
+                    labelText.color = ModTheme.InkTextPrimary;
+                }
+
+                // Remove heavy dark outlines meant for white-on-snow text so dark ink stays crisp on Xuan paper
+                Outline[] outlines = labelTf.GetComponents<Outline>();
+                for (int i = 0; i < outlines.Length; i++)
+                {
+                    outlines[i].enabled = false;
+                }
+
+                Shadow[] shadows = labelTf.GetComponents<Shadow>();
+                for (int i = 0; i < shadows.Length; i++)
+                {
+                    shadows[i].enabled = false;
+                }
+            }
+        }
+
+        private static Font ResolveGameFont(Transform togglesRoot)
+        {
+            if (togglesRoot != null)
+            {
+                Text t = togglesRoot.GetComponentInChildren<Text>();
+                if (t != null && t.font != null)
+                {
+                    return t.font;
+                }
+            }
+
+            return Resources.GetBuiltinResource<Font>("Arial.ttf");
+        }
+    }
+}
