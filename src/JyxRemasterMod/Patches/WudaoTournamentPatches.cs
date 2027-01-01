@@ -135,27 +135,37 @@ namespace JyxRemasterMod.Patches
         private static void RoleSelectShowWudaoHintPostfix(RoleSelectMenu __instance, Battle battle)
         {
             if (!Plugin.OverrideConfig.EnableOfflineWudaoTournament.Value
-                || !Plugin.OverrideConfig.WudaoLockCharactersOneUse.Value
                 || __instance == null
                 || battle == null
-                || !WudaoTournamentLogic.IsWudaoGauntletBattleKey(battle.Key))
+                || string.IsNullOrEmpty(battle.Key)
+                || !battle.Key.StartsWith("wudao_", StringComparison.Ordinal))
             {
                 return;
             }
 
-            int stage = WudaoTournamentLogic.GetGauntletStageNumber(battle.Key);
-            int remainingAfter = WudaoTournamentLogic.GetRemainingBattlesAfterStage(stage);
-            int eligible = CountEligibleTeammates(GetCurrentLockedRoles());
             int slots = __instance.FriendToBeFillRoles.Count;
-            int maxNow = WudaoTournamentLogic.GetMaxAllowedSelectionsForStage(slots, eligible, remainingAfter);
+            if (Plugin.OverrideConfig.WudaoLockCharactersOneUse.Value
+                && WudaoTournamentLogic.IsWudaoGauntletBattleKey(battle.Key))
+            {
+                int stage = WudaoTournamentLogic.GetGauntletStageNumber(battle.Key);
+                int remainingAfter = WudaoTournamentLogic.GetRemainingBattlesAfterStage(stage);
+                int eligible = CountEligibleTeammates(GetCurrentLockedRoles());
+                int maxNow = WudaoTournamentLogic.GetMaxAllowedSelectionsForStage(slots, eligible, remainingAfter);
 
-            if (__instance.FriendToBeSelectedCount != null)
+                if (__instance.FriendToBeSelectedCount != null)
+                {
+                    __instance.FriendToBeSelectedCount.text = string.Format(
+                        "第{0}/3场・最多{1}人（1~{1}人皆可）\n每人限1次｜剩余可用{2}人",
+                        stage,
+                        maxNow,
+                        eligible);
+                }
+            }
+            else if (__instance.FriendToBeSelectedCount != null)
             {
                 __instance.FriendToBeSelectedCount.text = string.Format(
-                    "第{0}/3场・可出战{1}人\n（每人限1次｜剩余可用{2}人）",
-                    stage,
-                    maxNow,
-                    eligible);
+                    "最多出战{0}人（1~{0}人自由选择）",
+                    slots);
             }
         }
 
@@ -917,7 +927,7 @@ namespace JyxRemasterMod.Patches
                     AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#嘿嘿，这里正是检验队伍综合实力的【离线武道大会】！");
                     AppendStoryAction(doc, intro, "DIALOG", "主角#离线武道大会？这里是怎么个打法，赢了有什么奖励？");
                     AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#大会共分VIP5至VIP1五个段位，每段都是【三连战突破赛】，途中不可存档！第三段起压轴战更有5v5门派总力战！");
-                    AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#而且突破三连战里，【每名同伴只能出战一次】，想靠单人包打全部场次可不行，必须好好排兵布阵噢！");
+                    AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#而且突破三连战里，【每名同伴只能出战一次】，同一角色无法包打全部场次！不过每场只需至少1人（最多3人或5人），可以用1~2名精锐以少胜多、把主力留到决战！");
                     AppendStoryAction(doc, intro, "DIALOG", "主角#听起来很有挑战性啊！战斗里能自己操作吗？输了会直接结束游戏吗？");
                     AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#放心！每场都能自由切换手动或自动战斗，就算中途惜败也不会结束游戏，整顿后重新挑战该段即可。");
                     AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#只要突破段位，就能晋升江湖排名并解锁对应VIP商店，所有已解锁的VIP商店都可以随时自由进入兑换珍宝！");
@@ -958,7 +968,7 @@ namespace JyxRemasterMod.Patches
                     askStory.RemoveAll();
                     askStory.SetAttribute("name", "original_武道大会_问");
                     AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#离线武道大会共分五个段位（VIP5至VIP1），每段均为【三连战突破赛】，途中不可存档！");
-                    AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#突破三连战中，【每名角色仅可出战一次】，同一角色无法包打全部场次！请合理排兵布阵，兼顾三场战力。");
+                    AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#突破三连战中，【每名角色仅可出战一次】，同一角色无法包打全部场次！每场出战人数不强制满编（3v3为1~3人、5v5为1~5人），可自由以少胜多分配战力。");
                     AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#每场战斗均可自由切换手动或自动战斗；第三段起每段决战更有5v5门派总力战！若中途落败不会结束游戏，整顿后重新挑战该段即可。");
                     AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#突破成功后即可晋升江湖排名并解锁对应VIP商店，且已解锁的全部VIP商店皆可随时自由切换选购！");
                     AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#此外，VIP商店中藏有【武学悟道丹】与【大宗师传承录】，炼狱难度（或曾通关过炼狱的侠客）可更早周目提前解禁！");
