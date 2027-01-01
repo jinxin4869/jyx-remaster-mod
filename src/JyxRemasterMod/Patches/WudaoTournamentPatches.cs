@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Xml;
 using HarmonyLib;
 using JyGame;
@@ -10,6 +11,7 @@ namespace JyxRemasterMod.Patches
     /// <summary>
     /// Implements the complete Offline Wudao Tournament (武道大会):
     /// - 5 promotion tiers (VIP5 -> VIP1), each structured as a 3-battle NO-MID-SAVE gauntlet (3v3 and 5v5).
+    /// - One-time character deployment lock: characters used in an earlier stage cannot be reused in later stages.
     /// - Defeat never causes Game Over; the player returns safely to 武道大会 and restarts that tier from battle 1.
     /// - Once a tier is cleared, the player can freely choose ANY unlocked VIP shop (VIP5..reached VIP).
     /// - Post-Rank-1 repeatable 3v3 &amp; 5v5 free challenges for Yuanbao and Silver farming.
@@ -19,8 +21,195 @@ namespace JyxRemasterMod.Patches
     internal static class WudaoTournamentPatches
     {
         private const string CrazyClearedGlobalKey = "jyx_mod_cleared_crazy";
+        private const string TournamentUsedRolesSaveKey = "jyx_mod_wudao_used_roles";
         public const string WudaoDanItemName = "武学悟道丹";
         public const string MasterScrollItemName = "大宗师传承录";
+
+        private static readonly FieldInfo RoleSelectBattleField = AccessTools.Field(typeof(RoleSelectMenu), "_battle");
+        private static readonly FieldInfo RoleSelectSelectedKeysField = AccessTools.Field(typeof(RoleSelectMenu), "_selectedKeys");
+
+        private static readonly HashSet<string> ActiveGauntletUsedRoles = new HashSet<string>(StringComparer.Ordinal);
+
+        private static HashSet<string> GetCurrentLockedRoles()
+        {
+            if (Plugin.OverrideConfig.WudaoLockAcrossAllTiers.Value && RuntimeData.Instance != null)
+            {
+                string raw;
+                if (RuntimeData.Instance.KeyValues.TryGetValue(TournamentUsedRolesSaveKey, out raw))
+                {
+                    return WudaoTournamentLogic.ParseUsedRoleKeys(raw);
+                }
+                return new HashSet<string>(StringComparer.Ordinal);
+            }
+
+            return new HashSet<string>(ActiveGauntletUsedRoles, StringComparer.Ordinal);
+        }
+
+        private static void RecordUsedRoles(IEnumerable<string> newlyUsed)
+        {
+            if (newlyUsed == null)
+            {
+                return;
+            }
+
+            if (Plugin.OverrideConfig.WudaoLockAcrossAllTiers.Value && RuntimeData.Instance != null)
+            {
+                HashSet<string> all = GetCurrentLockedRoles();
+                foreach (string k in newlyUsed)
+                {
+                    if (!string.IsNullOrEmpty(k))
+                    {
+                        all.Add(k);
+                    }
+                }
+                RuntimeData.Instance.KeyValues[TournamentUsedRolesSaveKey] = WudaoTournamentLogic.SerializeUsedRoleKeys(all);
+                return;
+            }
+
+            foreach (string k in newlyUsed)
+            {
+                if (!string.IsNullOrEmpty(k))
+                {
+                    ActiveGauntletUsedRoles.Add(k);
+                }
+            }
+        }
+
+        private static void ResetGauntletLocksIfPerGauntlet()
+        {
+            ActiveGauntletUsedRoles.Clear();
+        }
+
+        private static int CountEligibleTeammates(HashSet<string> lockedRoles)
+        {
+            if (RuntimeData.Instance == null || RuntimeData.Instance.Team == null)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            foreach (Role r in RuntimeData.Instance.Team)
+            {
+                if (r != null && !lockedRoles.Contains(r.Key))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        // Enforce one-time character lock on RoleSelectMenu.Show(Battle, ...)
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(RoleSelectMenu), nameof(RoleSelectMenu.Show), new[] { typeof(Battle), typeof(List<string>), typeof(CommonSettings.VoidCallBack), typeof(CommonSettings.JudgeCallback) })]
+        private static void RoleSelectShowWudaoLockPrefix(Battle battle, ref List<string> forbiddenKeys)
+        {
+            if (!Plugin.OverrideConfig.EnableOfflineWudaoTournament.Value
+                || !Plugin.OverrideConfig.WudaoLockCharactersOneUse.Value
+                || battle == null
+                || !WudaoTournamentLogic.IsWudaoGauntletBattleKey(battle.Key))
+            {
+                return;
+            }
+
+            HashSet<string> locked = GetCurrentLockedRoles();
+            if (locked.Count == 0)
+            {
+                return;
+            }
+
+            if (forbiddenKeys == null)
+            {
+                forbiddenKeys = new List<string>();
+            }
+            foreach (string key in locked)
+            {
+                if (!forbiddenKeys.Contains(key))
+                {
+                    forbiddenKeys.Add(key);
+                }
+            }
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(RoleSelectMenu), nameof(RoleSelectMenu.Show), new[] { typeof(Battle), typeof(List<string>), typeof(CommonSettings.VoidCallBack), typeof(CommonSettings.JudgeCallback) })]
+        private static void RoleSelectShowWudaoHintPostfix(RoleSelectMenu __instance, Battle battle)
+        {
+            if (!Plugin.OverrideConfig.EnableOfflineWudaoTournament.Value
+                || !Plugin.OverrideConfig.WudaoLockCharactersOneUse.Value
+                || __instance == null
+                || battle == null
+                || !WudaoTournamentLogic.IsWudaoGauntletBattleKey(battle.Key))
+            {
+                return;
+            }
+
+            int stage = WudaoTournamentLogic.GetGauntletStageNumber(battle.Key);
+            int remainingAfter = WudaoTournamentLogic.GetRemainingBattlesAfterStage(stage);
+            int eligible = CountEligibleTeammates(GetCurrentLockedRoles());
+            int slots = __instance.FriendToBeFillRoles.Count;
+            int maxNow = WudaoTournamentLogic.GetMaxAllowedSelectionsForStage(slots, eligible, remainingAfter);
+
+            if (__instance.FriendToBeSelectedCount != null)
+            {
+                __instance.FriendToBeSelectedCount.text = string.Format(
+                    "第{0}/3场・可出战{1}人\n（每人限1次｜剩余可用{2}人）",
+                    stage,
+                    maxNow,
+                    eligible);
+            }
+        }
+
+        // Prevent over-deploying all remaining teammates in Stage 1/2 (soft-lock protection) and record deployed keys
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(RoleSelectMenu), nameof(RoleSelectMenu.CofirmButtonClicked))]
+        private static bool RoleSelectConfirmWudaoPrefix(RoleSelectMenu __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableOfflineWudaoTournament.Value
+                || !Plugin.OverrideConfig.WudaoLockCharactersOneUse.Value
+                || __instance == null)
+            {
+                return true;
+            }
+
+            Battle battle = RoleSelectBattleField != null ? RoleSelectBattleField.GetValue(__instance) as Battle : null;
+            if (battle == null || !WudaoTournamentLogic.IsWudaoGauntletBattleKey(battle.Key))
+            {
+                return true;
+            }
+
+            List<string> selectedKeys = RoleSelectSelectedKeysField != null
+                ? RoleSelectSelectedKeysField.GetValue(__instance) as List<string>
+                : null;
+            if (selectedKeys == null || selectedKeys.Count == 0)
+            {
+                return true;
+            }
+
+            int stage = WudaoTournamentLogic.GetGauntletStageNumber(battle.Key);
+            int remainingAfter = WudaoTournamentLogic.GetRemainingBattlesAfterStage(stage);
+            int eligible = CountEligibleTeammates(GetCurrentLockedRoles());
+            int maxNow = WudaoTournamentLogic.GetMaxAllowedSelectionsForStage(
+                __instance.FriendToBeFillRoles.Count,
+                eligible,
+                remainingAfter);
+
+            if (selectedKeys.Count > maxNow && maxNow > 0)
+            {
+                if (__instance.FriendToBeSelectedCurrentCount != null)
+                {
+                    __instance.FriendToBeSelectedCurrentCount.text = string.Format(
+                        "本场最多选{0}人！（需留{1}人打后续场次）",
+                        maxNow,
+                        remainingAfter);
+                }
+                AudioManager.Instance.PlayEffect("音效.装备");
+                return false;
+            }
+
+            // Record every selected character so they are locked for subsequent stages
+            RecordUsedRoles(selectedKeys);
+            return true;
+        }
 
         private static bool HasClearedCrazy()
         {
@@ -263,8 +452,33 @@ namespace JyxRemasterMod.Patches
                 {
                     RuntimeData.Instance.Rank = WudaoTournamentLogic.ComputeImprovedRank(RuntimeData.Instance.Rank, targetRank);
                 }
+                ResetGauntletLocksIfPerGauntlet();
                 __instance.ExecuteNextStoryAction(callback);
                 return false;
+            }
+
+            if (string.Equals(action.type, "WUDAO_RESET_GAUNTLET", StringComparison.Ordinal))
+            {
+                ResetGauntletLocksIfPerGauntlet();
+                __instance.ExecuteNextStoryAction(callback);
+                return false;
+            }
+
+            // Guard mid-gauntlet BATTLE if somehow 0 unused teammates remain (zero soft-lock guarantee)
+            if (string.Equals(action.type, "BATTLE", StringComparison.Ordinal)
+                && Plugin.OverrideConfig.WudaoLockCharactersOneUse.Value
+                && WudaoTournamentLogic.IsWudaoGauntletBattleKey(action.value))
+            {
+                int eligible = CountEligibleTeammates(GetCurrentLockedRoles());
+                if (eligible <= 0)
+                {
+                    ResetGauntletLocksIfPerGauntlet();
+                    __instance.ShowDialog(
+                        "汉家松鼠",
+                        "队伍中已无未出战的可用角色，无法继续下一场连战！请招募更多同伴或重新分配阵容后再来挑战。",
+                        delegate { __instance.LoadMap("武道大会"); });
+                    return false;
+                }
             }
 
             if (string.Equals(action.type, "WUDAO_HUB", StringComparison.Ordinal))
@@ -293,7 +507,12 @@ namespace JyxRemasterMod.Patches
                 ? string.Format("第{0}名", rank)
                 : "未入榜";
 
-            string header = string.Format("当前江湖排名：{0}。突破战为三连战且途中不可存档，败北不结束游戏。", rankText);
+            string lockDesc = Plugin.OverrideConfig.WudaoLockCharactersOneUse.Value
+                ? (Plugin.OverrideConfig.WudaoLockAcrossAllTiers.Value
+                    ? "全段位每名角色仅限出战1次"
+                    : "三连战中每名角色仅限出战1次")
+                : "角色可重复出战";
+            string header = string.Format("当前江湖排名：{0}。突破战为三连战且无中途存档（{1}）。", rankText, lockDesc);
 
             List<string> labels = new List<string>();
             List<string> targetStories = new List<string>();
@@ -334,7 +553,25 @@ namespace JyxRemasterMod.Patches
             {
                 if (idx >= 0 && idx < targetStories.Count && !string.IsNullOrEmpty(targetStories[idx]))
                 {
-                    mapUi.LoadStory(targetStories[idx]);
+                    string target = targetStories[idx];
+                    if (Plugin.OverrideConfig.WudaoLockCharactersOneUse.Value
+                        && target.StartsWith("wudao_t", StringComparison.Ordinal))
+                    {
+                        ResetGauntletLocksIfPerGauntlet();
+                        int eligible = CountEligibleTeammates(GetCurrentLockedRoles());
+                        if (eligible < 3)
+                        {
+                            mapUi.ShowDialog(
+                                "汉家松鼠",
+                                string.Format(
+                                    "本段突破三连战每名角色仅可出战一次，至少需要3名可用同伴方可开赛！（当前可用同伴：{0}人，推荐准备9~11名同伴）",
+                                    eligible),
+                                delegate { mapUi.LoadMap("武道大会"); });
+                            return;
+                        }
+                    }
+
+                    mapUi.LoadStory(target);
                 }
                 else
                 {
@@ -690,13 +927,14 @@ namespace JyxRemasterMod.Patches
                 // 3. Replace original_武道大会_买 with dynamic All-Unlocked VIP Shop Selector
                 ReplaceStoryWithSingleAction(doc, root, "original_武道大会_买", "WUDAO_HUB", "shop");
 
-                // 4. Update original_武道大会_问 to accurately explain Offline 3-battle gauntlets & VIP shops
+                // 4. Update original_武道大会_问 to accurately explain Offline 3-battle gauntlets & one-use character lock
                 XmlElement askStory = root.SelectSingleNode("story[@name='original_武道大会_问']") as XmlElement;
                 if (askStory != null)
                 {
                     askStory.RemoveAll();
                     askStory.SetAttribute("name", "original_武道大会_问");
                     AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#离线武道大会共分五个段位（VIP5至VIP1），每段均为【三连战突破赛】，途中不可存档！");
+                    AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#突破三连战中，【每名角色仅可出战一次】，同一角色无法包打全部场次！请合理排兵布阵，兼顾三场战力。");
                     AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#每场战斗均可自由切换手动或自动战斗；第三段起每段决战更有5v5门派总力战！若中途落败不会结束游戏，整顿后重新挑战该段即可。");
                     AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#突破成功后即可晋升江湖排名并解锁对应VIP商店，且已解锁的全部VIP商店皆可随时自由切换选购！");
                     AppendStoryAction(doc, askStory, "DIALOG", "汉家松鼠#此外，VIP商店中藏有【武学悟道丹】与【大宗师传承录】，炼狱难度（或曾通关过炼狱的侠客）可更早周目提前解禁！");
@@ -746,6 +984,7 @@ namespace JyxRemasterMod.Patches
             if (root.SelectSingleNode("story[@name='wudao_gauntlet_lose']") != null) return;
             XmlElement st = doc.CreateElement("story");
             st.SetAttribute("name", "wudao_gauntlet_lose");
+            AppendStoryAction(doc, st, "WUDAO_RESET_GAUNTLET", "1");
             AppendStoryAction(doc, st, "DIALOG", "汉家松鼠#惜败一场，本段突破三连战就此中止！不要气馁，休整武备后再从第一场重新挑战吧。");
             AppendStoryResult(doc, st, "map", "武道大会", "0");
             root.AppendChild(st);

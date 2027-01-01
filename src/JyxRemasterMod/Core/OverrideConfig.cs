@@ -49,6 +49,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableLudingjiExpansion { get; }
         public ConfigEntry<bool> EnableOfflineWudaoTournament { get; }
         public ConfigEntry<bool> AllowWudaoInNormalMode { get; }
+        public ConfigEntry<bool> WudaoLockCharactersOneUse { get; }
+        public ConfigEntry<bool> WudaoLockAcrossAllTiers { get; }
         public ConfigEntry<int> WudaoDanCrazyRound { get; }
         public ConfigEntry<int> WudaoDanNormalRound { get; }
         public ConfigEntry<int> MasterScrollCrazyRound { get; }
@@ -287,6 +289,18 @@ namespace JyxRemasterMod.Core
                 "AllowWudaoInNormalMode",
                 true,
                 "Allow Round 1 Normal difficulty saves to enter the Offline Wudao Tournament.");
+
+            WudaoLockCharactersOneUse = config.Bind(
+                "ContentRestore",
+                "WudaoLockCharactersOneUse",
+                true,
+                "Restrict each character to a single battle during a Wudao promotion gauntlet so one character cannot sweep all stages.");
+
+            WudaoLockAcrossAllTiers = config.Bind(
+                "ContentRestore",
+                "WudaoLockAcrossAllTiers",
+                false,
+                "When true, characters used in Wudao promotion tiers stay locked across ALL 5 tiers (15 battles) for the Round; when false (default), lock resets per 3-battle tier gauntlet.");
 
             WudaoDanCrazyRound = config.Bind(
                 "ContentRestore",

@@ -131,5 +131,100 @@ namespace JyxRemasterMod.Logic
             int requiredRound = crazyBenefit ? Math.Max(1, crazyMinRound) : Math.Max(1, normalMinRound);
             return round >= requiredRound;
         }
+
+        /// <summary>
+        /// Identifies whether a battle key belongs to a 3-battle Wudao promotion gauntlet (wudao_t1_1 .. wudao_t5_3).
+        /// </summary>
+        public static bool IsWudaoGauntletBattleKey(string battleKey)
+        {
+            return !string.IsNullOrEmpty(battleKey)
+                && battleKey.StartsWith("wudao_t", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Extracts stage index (1, 2, or 3) from a gauntlet battle key like "wudao_t3_2".
+        /// Returns 0 if not a valid gauntlet battle key.
+        /// </summary>
+        public static int GetGauntletStageNumber(string battleKey)
+        {
+            if (!IsWudaoGauntletBattleKey(battleKey))
+            {
+                return 0;
+            }
+
+            if (battleKey.EndsWith("_1", StringComparison.Ordinal)) return 1;
+            if (battleKey.EndsWith("_2", StringComparison.Ordinal)) return 2;
+            if (battleKey.EndsWith("_3", StringComparison.Ordinal)) return 3;
+            return 0;
+        }
+
+        public static int GetRemainingBattlesAfterStage(int stageNumber)
+        {
+            if (stageNumber <= 0 || stageNumber >= 3)
+            {
+                return 0;
+            }
+            return 3 - stageNumber;
+        }
+
+        /// <summary>
+        /// Computes the maximum characters allowed to deploy on the current gauntlet stage
+        /// while guaranteeing at least 1 unused teammate remains for every subsequent battle (preventing soft-locks).
+        /// </summary>
+        public static int GetMaxAllowedSelectionsForStage(int battleSlotLimit, int eligibleRosterCount, int remainingBattlesAfterThis)
+        {
+            if (battleSlotLimit <= 0 || eligibleRosterCount <= 0)
+            {
+                return 0;
+            }
+
+            int reserveNeeded = Math.Max(0, remainingBattlesAfterThis);
+            int availableForThisStage = eligibleRosterCount - reserveNeeded;
+            if (availableForThisStage <= 0)
+            {
+                return 0;
+            }
+
+            return Math.Min(battleSlotLimit, availableForThisStage);
+        }
+
+        public static HashSet<string> ParseUsedRoleKeys(string serialized)
+        {
+            HashSet<string> result = new HashSet<string>(StringComparer.Ordinal);
+            if (string.IsNullOrEmpty(serialized))
+            {
+                return result;
+            }
+
+            string[] parts = serialized.Split('#');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string key = parts[i].Trim();
+                if (!string.IsNullOrEmpty(key))
+                {
+                    result.Add(key);
+                }
+            }
+            return result;
+        }
+
+        public static string SerializeUsedRoleKeys(IEnumerable<string> keys)
+        {
+            if (keys == null)
+            {
+                return string.Empty;
+            }
+
+            List<string> ordered = new List<string>();
+            foreach (string key in keys)
+            {
+                if (!string.IsNullOrEmpty(key) && !ordered.Contains(key))
+                {
+                    ordered.Add(key);
+                }
+            }
+            ordered.Sort(StringComparer.Ordinal);
+            return string.Join("#", ordered.ToArray());
+        }
     }
 }

@@ -24,6 +24,8 @@ namespace JyxRemasterMod.Tests
             Run("WudaoTournamentLogic progresses 5 VIP tiers and unlocks all reached VIP shops", TestWudaoTierProgression);
             Run("WudaoTournamentLogic gates WudaoDan & MasterScroll by Round, Crazy mode, and Crazy-clear carryover", TestWudaoTrainingItemUnlocks);
             Run("WudaoTournamentLogic never downgrades an already-better rank on replay", TestWudaoRankImprovement);
+            Run("WudaoTournamentLogic parses gauntlet stages and caps stage picks to prevent soft-locks", TestWudaoOneUseLockReserve);
+            Run("WudaoTournamentLogic serializes and parses locked character key sets cleanly", TestWudaoLockedRoleSerialization);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -235,6 +237,34 @@ namespace JyxRemasterMod.Tests
             Assert(WudaoTournamentLogic.ComputeImprovedRank(-1, 500) == 500, "Unranked -> 500");
             Assert(WudaoTournamentLogic.ComputeImprovedRank(500, 100) == 100, "500 -> 100");
             Assert(WudaoTournamentLogic.ComputeImprovedRank(1, 500) == 1, "Replaying VIP5 at Rank 1 must keep Rank 1");
+        }
+
+        private static void TestWudaoOneUseLockReserve()
+        {
+            Assert(WudaoTournamentLogic.IsWudaoGauntletBattleKey("wudao_t3_2"), "wudao_t3_2 must be recognized as gauntlet battle");
+            Assert(!WudaoTournamentLogic.IsWudaoGauntletBattleKey("wudao_free_3v3"), "Free battle must not enforce gauntlet lock");
+            Assert(WudaoTournamentLogic.GetGauntletStageNumber("wudao_t5_3") == 3, "Stage suffix _3 must parse as 3");
+            Assert(WudaoTournamentLogic.GetRemainingBattlesAfterStage(1) == 2, "After stage 1, 2 battles remain");
+            Assert(WudaoTournamentLogic.GetRemainingBattlesAfterStage(3) == 0, "After stage 3, 0 battles remain");
+
+            // 9 eligible teammates on stage 1 (3 slots, 2 remaining battles): can deploy full 3
+            Assert(WudaoTournamentLogic.GetMaxAllowedSelectionsForStage(3, 9, 2) == 3, "9 eligible allows full 3 on stage 1");
+            // 4 eligible teammates on stage 1 (3 slots, 2 remaining battles): capped at 2 to reserve 1+1
+            Assert(WudaoTournamentLogic.GetMaxAllowedSelectionsForStage(3, 4, 2) == 2, "4 eligible must cap stage 1 at 2");
+            // 3 eligible teammates on stage 1 (3 slots, 2 remaining battles): capped at 1 to reserve 1+1
+            Assert(WudaoTournamentLogic.GetMaxAllowedSelectionsForStage(3, 3, 2) == 1, "3 eligible must cap stage 1 at 1");
+            // 2 eligible teammates on stage 1 (2 remaining battles): cannot field 3 distinct stages -> 0
+            Assert(WudaoTournamentLogic.GetMaxAllowedSelectionsForStage(3, 2, 2) == 0, "2 eligible cannot cover 3 stages");
+        }
+
+        private static void TestWudaoLockedRoleSerialization()
+        {
+            HashSet<string> keys = WudaoTournamentLogic.ParseUsedRoleKeys("主角#郭襄#铃兰#主角");
+            Assert(keys.Count == 3 && keys.Contains("主角") && keys.Contains("郭襄") && keys.Contains("铃兰"),
+                "ParseUsedRoleKeys must deduplicate and trim keys");
+            string serialized = WudaoTournamentLogic.SerializeUsedRoleKeys(keys);
+            HashSet<string> roundTrip = WudaoTournamentLogic.ParseUsedRoleKeys(serialized);
+            Assert(roundTrip.Count == 3 && roundTrip.Contains("郭襄"), "Round-trip serialization must preserve all keys");
         }
     }
 }
