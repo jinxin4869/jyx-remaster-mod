@@ -33,7 +33,15 @@ namespace JyxRemasterMod.Patches
             Transform boxBg = __instance.transform.FindChild("_dialogBoxbg");
             if (boxBg != null)
             {
-                UiSkinService.TryApplySkin(boxBg.GetComponent<Image>(), "dialog_frame", false, true);
+                bool applied = UiSkinService.TryApplySkin(boxBg.GetComponent<Image>(), "dialog_frame", false, true);
+                if (applied)
+                {
+                    Transform bgColor = __instance.transform.FindChild("_bgColor");
+                    if (bgColor != null)
+                    {
+                        bgColor.gameObject.SetActive(false);
+                    }
+                }
             }
 
             Transform headFrame = __instance.transform.FindChild("_headbgKuang");

@@ -108,7 +108,30 @@ namespace JyxRemasterMod.Patches
 
             if (cardTf != null)
             {
-                UiSkinService.TryApplySkin(cardTf.GetComponent<Image>(), "panel_options", false, true);
+                bool skinApplied = UiSkinService.TryApplySkin(cardTf.GetComponent<Image>(), "panel_options", false, true);
+                if (skinApplied)
+                {
+                    // Hide procedural border lines & corners so the painted panel_options.png frame shines cleanly
+                    Outline cardOutline = cardTf.GetComponent<Outline>();
+                    if (cardOutline != null)
+                    {
+                        cardOutline.enabled = false;
+                    }
+                    string[] procBorders =
+                    {
+                        "InnerTop", "InnerBottom", "InnerLeft", "InnerRight",
+                        "CornerTL_H", "CornerTL_V", "CornerTR_H", "CornerTR_V",
+                        "CornerBL_H", "CornerBL_V", "CornerBR_H", "CornerBR_V"
+                    };
+                    for (int i = 0; i < procBorders.Length; i++)
+                    {
+                        Transform bt = cardTf.FindChild(procBorders[i]);
+                        if (bt != null)
+                        {
+                            bt.gameObject.SetActive(false);
+                        }
+                    }
+                }
             }
 
             // 2. Align & restyle vanilla toggles inside the left half of the Xuan-paper card
