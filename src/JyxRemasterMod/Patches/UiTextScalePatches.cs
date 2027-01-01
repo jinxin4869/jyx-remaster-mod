@@ -101,5 +101,76 @@ namespace JyxRemasterMod.Patches
                 UiDisplaySettingsService.ApplyToText(__instance.InfoTextObj.GetComponent<Text>(), 30);
             }
         }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(LogMenu), nameof(LogMenu.Show))]
+        private static void LogMenuTextScalePostfix(LogMenu __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableGlobalTextScale.Value || __instance == null)
+            {
+                return;
+            }
+
+            Transform sp = __instance.transform.FindChild("SelectPanel");
+            if (sp != null)
+            {
+                Transform logTf = sp.FindChild("LogText");
+                if (logTf != null)
+                {
+                    UiDisplaySettingsService.ApplyToText(logTf.GetComponent<Text>(), 30);
+                }
+            }
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(AchievementPanelUI), nameof(AchievementPanelUI.Show))]
+        private static void AchievementPanelTextScalePostfix(AchievementPanelUI __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableGlobalTextScale.Value || __instance == null)
+            {
+                return;
+            }
+
+            if (__instance.TabJianghuLilian != null)
+            {
+                UiDisplaySettingsService.ApplyToHierarchy(__instance.TabJianghuLilian.transform, 30);
+            }
+            if (__instance.ChengjiuTextObj != null)
+            {
+                UiDisplaySettingsService.ApplyToText(__instance.ChengjiuTextObj.GetComponent<Text>(), 28);
+            }
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(BattleField), nameof(BattleField.ShowBattleResult))]
+        private static void BattleResultTextScalePostfix(BattleField __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableGlobalTextScale.Value || __instance == null || __instance.battleResultObj == null)
+            {
+                return;
+            }
+
+            Transform detailTf = __instance.battleResultObj.transform.FindChild("DetailText");
+            if (detailTf != null)
+            {
+                UiDisplaySettingsService.ApplyToText(detailTf.GetComponent<Text>(), 30);
+            }
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(TeamRoleItemUI), nameof(TeamRoleItemUI.Bind))]
+        private static void TeamRoleItemTextScalePostfix(TeamRoleItemUI __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableGlobalTextScale.Value || __instance == null)
+            {
+                return;
+            }
+
+            Transform infoTf = __instance.transform.FindChild("InfoText");
+            if (infoTf != null)
+            {
+                UiDisplaySettingsService.ApplyToText(infoTf.GetComponent<Text>(), 24);
+            }
+        }
     }
 }

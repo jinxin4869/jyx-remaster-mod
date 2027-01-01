@@ -20,6 +20,10 @@ namespace JyxRemasterMod.Tests
             Run("UiTextScaleCalculator scales standard, large, extra-large and clamps bounds", TestUiTextScaleCalculator);
             Run("ItemSortKey supports cycling CategoryThenRarity, RarityDesc, and NameAsc", TestItemSortModes);
             Run("StatAllocationCalculator computes +1/+5/+10 deltas respecting leftpoints and 200 cap", TestStatAllocationCalculator);
+            Run("LruEvictionTracker evicts least-recently-used key when capacity exceeded", TestLruEvictionTracker);
+            Run("WudaoTournamentLogic progresses 5 VIP tiers and unlocks all reached VIP shops", TestWudaoTierProgression);
+            Run("WudaoTournamentLogic gates WudaoDan & MasterScroll by Round, Crazy mode, and Crazy-clear carryover", TestWudaoTrainingItemUnlocks);
+            Run("WudaoTournamentLogic never downgrades an already-better rank on replay", TestWudaoRankImprovement);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -174,6 +178,63 @@ namespace JyxRemasterMod.Tests
             Assert(StatAllocationCalculator.ComputeDelta(197, 20, 10) == 3, "Should cap at 200 manual ceiling");
             Assert(StatAllocationCalculator.ComputeDelta(200, 20, 5) == 0, "At 200 ceiling delta must be 0");
             Assert(StatAllocationCalculator.NormalizeStep(7) == 5, "Step 7 normalizes to 5");
+        }
+
+        private static void TestLruEvictionTracker()
+        {
+            LruEvictionTracker lru = new LruEvictionTracker(3);
+            Assert(lru.Touch("Maps/a") == null, "1st entry must not evict");
+            Assert(lru.Touch("Maps/b") == null, "2nd entry must not evict");
+            Assert(lru.Touch("Maps/c") == null, "3rd entry must not evict");
+            // Refresh Maps/a so Maps/b becomes least-recently-used
+            Assert(lru.Touch("Maps/a") == null, "Touching existing entry must not evict");
+            string evicted = lru.Touch("Maps/d");
+            Assert(evicted == "Maps/b", "Expected Maps/b to be evicted, got: " + evicted);
+            Assert(lru.Count == 3 && !lru.Contains("Maps/b") && lru.Contains("Maps/a") && lru.Contains("Maps/d"),
+                "Tracker must retain 3 most recently used keys");
+        }
+
+        private static void TestWudaoTierProgression()
+        {
+            Assert(WudaoTournamentLogic.GetNextPromotionTier(-1).VipLevel == 5, "Unranked next tier must be VIP5");
+            Assert(WudaoTournamentLogic.GetNextPromotionTier(500).VipLevel == 4, "Rank 500 next tier must be VIP4");
+            Assert(WudaoTournamentLogic.GetNextPromotionTier(100).VipLevel == 3, "Rank 100 next tier must be VIP3");
+            Assert(WudaoTournamentLogic.GetNextPromotionTier(50).VipLevel == 2, "Rank 50 next tier must be VIP2");
+            Assert(WudaoTournamentLogic.GetNextPromotionTier(10).VipLevel == 1, "Rank 10 next tier must be VIP1");
+            Assert(WudaoTournamentLogic.GetNextPromotionTier(1) == null, "Rank 1 must have no remaining promotion tier");
+
+            int[] unrankedVips = WudaoTournamentLogic.GetUnlockedVipLevels(-1);
+            Assert(unrankedVips.Length == 0, "Unranked must unlock 0 VIP shops");
+
+            int[] r50Vips = WudaoTournamentLogic.GetUnlockedVipLevels(50);
+            Assert(r50Vips.Length == 3 && r50Vips[0] == 3 && r50Vips[2] == 5, "Rank 50 must unlock VIP3, VIP4, VIP5");
+
+            int[] r1Vips = WudaoTournamentLogic.GetUnlockedVipLevels(1);
+            Assert(r1Vips.Length == 5 && r1Vips[0] == 1 && r1Vips[4] == 5, "Rank 1 must unlock all 5 VIP shops (VIP1..VIP5)");
+        }
+
+        private static void TestWudaoTrainingItemUnlocks()
+        {
+            // WudaoDan: Crazy or CrazyCleared -> Round 2+; Hard/Normal without Crazy clear -> Round 3+
+            Assert(!WudaoTournamentLogic.IsWudaoDanUnlocked(1, "crazy", false), "Round 1 Crazy must not unlock WudaoDan");
+            Assert(WudaoTournamentLogic.IsWudaoDanUnlocked(2, "crazy", false), "Round 2 Crazy must unlock WudaoDan");
+            Assert(!WudaoTournamentLogic.IsWudaoDanUnlocked(2, "hard", false), "Round 2 Hard without Crazy clear must not unlock WudaoDan");
+            Assert(WudaoTournamentLogic.IsWudaoDanUnlocked(2, "hard", true), "Round 2 Hard WITH prior Crazy clear must unlock WudaoDan");
+            Assert(WudaoTournamentLogic.IsWudaoDanUnlocked(3, "hard", false), "Round 3 Hard must unlock WudaoDan");
+
+            // MasterScroll: Crazy or CrazyCleared -> Round 4+; Hard/Normal without Crazy clear -> Round 6+
+            Assert(!WudaoTournamentLogic.IsMasterScrollUnlocked(3, "crazy", false), "Round 3 Crazy must not unlock MasterScroll");
+            Assert(WudaoTournamentLogic.IsMasterScrollUnlocked(4, "crazy", false), "Round 4 Crazy must unlock MasterScroll");
+            Assert(!WudaoTournamentLogic.IsMasterScrollUnlocked(5, "hard", false), "Round 5 Hard without Crazy clear must not unlock MasterScroll");
+            Assert(WudaoTournamentLogic.IsMasterScrollUnlocked(4, "hard", true), "Round 4 Hard WITH prior Crazy clear must unlock MasterScroll");
+            Assert(WudaoTournamentLogic.IsMasterScrollUnlocked(6, "hard", false), "Round 6 Hard must unlock MasterScroll");
+        }
+
+        private static void TestWudaoRankImprovement()
+        {
+            Assert(WudaoTournamentLogic.ComputeImprovedRank(-1, 500) == 500, "Unranked -> 500");
+            Assert(WudaoTournamentLogic.ComputeImprovedRank(500, 100) == 100, "500 -> 100");
+            Assert(WudaoTournamentLogic.ComputeImprovedRank(1, 500) == 1, "Replaying VIP5 at Rank 1 must keep Rank 1");
         }
     }
 }

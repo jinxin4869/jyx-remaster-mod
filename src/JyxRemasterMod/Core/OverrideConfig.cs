@@ -7,6 +7,7 @@ namespace JyxRemasterMod.Core
     {
         // Asset & XML overrides
         public ConfigEntry<bool> EnableGraphicOverrides { get; }
+        public ConfigEntry<int> LargeTextureCacheCapacity { get; }
         public ConfigEntry<bool> EnableXmlOverrides { get; }
         public ConfigEntry<bool> ForceLocalXmlBundle { get; }
         public ConfigEntry<bool> VerboseLogging { get; }
@@ -46,6 +47,12 @@ namespace JyxRemasterMod.Core
         // Content restoration (default ON)
         public ConfigEntry<bool> EnableTiexueContentRestore { get; }
         public ConfigEntry<bool> EnableLudingjiExpansion { get; }
+        public ConfigEntry<bool> EnableOfflineWudaoTournament { get; }
+        public ConfigEntry<bool> AllowWudaoInNormalMode { get; }
+        public ConfigEntry<int> WudaoDanCrazyRound { get; }
+        public ConfigEntry<int> WudaoDanNormalRound { get; }
+        public ConfigEntry<int> MasterScrollCrazyRound { get; }
+        public ConfigEntry<int> MasterScrollNormalRound { get; }
 
         // Quality of Life / v1.0.0.6 parity (default ON)
         public ConfigEntry<bool> EnableBattleSpeedBoost { get; }
@@ -73,6 +80,12 @@ namespace JyxRemasterMod.Core
                 "EnableGraphicOverrides",
                 true,
                 "Load replacement PNG/JPG sprites from the Mod folder when present, falling back to original assets otherwise.");
+
+            LargeTextureCacheCapacity = config.Bind(
+                "Graphics",
+                "LargeTextureCacheCapacity",
+                12,
+                "Maximum number of high-resolution background textures (Maps/BattleBg/CGs) kept simultaneously in 32-bit memory (LRU eviction).");
 
             EnableXmlOverrides = config.Bind(
                 "Data",
@@ -145,7 +158,7 @@ namespace JyxRemasterMod.Core
                 "BugFixes",
                 "FixDeadSkillTriggers",
                 true,
-                "[A7] Repair 9 dead skill/internal-skill passive triggers with misspelled target names or wrong trigger types (Songfeng/Cuixin/Qingcheng/Jiuyin Claw/Hunyuan).");
+                "[A7] Repair 8 dead skill/internal-skill passive triggers with misspelled target names or wrong trigger types (Songfeng/Cuixin/Qingcheng/Hunyuan).");
 
             FixCanzhangInventoryUse = config.Bind(
                 "BugFixes",
@@ -261,7 +274,43 @@ namespace JyxRemasterMod.Core
                 "ContentRestore",
                 "EnableLudingjiExpansion",
                 true,
-                "Restore Phase 1 of the bundled Ludingji expansion storyline (Prologue, Shuang'er companion, Kangxi branch, and Shaolin quest) from local XML bundle.");
+                "Restore all 39 stories of the bundled Ludingji expansion storyline from the local XML bundle.");
+
+            EnableOfflineWudaoTournament = config.Bind(
+                "ContentRestore",
+                "EnableOfflineWudaoTournament",
+                true,
+                "Enable the 5-tier x 3-battle no-mid-save Offline Wudao Tournament (3v3 & 5v5), all-unlocked VIP1-5 shop selector, and endgame training elixirs.");
+
+            AllowWudaoInNormalMode = config.Bind(
+                "ContentRestore",
+                "AllowWudaoInNormalMode",
+                true,
+                "Allow Round 1 Normal difficulty saves to enter the Offline Wudao Tournament.");
+
+            WudaoDanCrazyRound = config.Bind(
+                "ContentRestore",
+                "WudaoDanCrazyRound",
+                2,
+                "Minimum Round to unlock Wudao Enlightenment Pill (武学悟道丹) in Crazy mode or after clearing Crazy mode once.");
+
+            WudaoDanNormalRound = config.Bind(
+                "ContentRestore",
+                "WudaoDanNormalRound",
+                3,
+                "Minimum Round to unlock Wudao Enlightenment Pill (武学悟道丹) in Hard/Normal mode without a prior Crazy clear.");
+
+            MasterScrollCrazyRound = config.Bind(
+                "ContentRestore",
+                "MasterScrollCrazyRound",
+                4,
+                "Minimum Round to unlock Grandmaster Heritage Scroll (大宗师传承录) in Crazy mode or after clearing Crazy mode once.");
+
+            MasterScrollNormalRound = config.Bind(
+                "ContentRestore",
+                "MasterScrollNormalRound",
+                6,
+                "Minimum Round to unlock Grandmaster Heritage Scroll (大宗师传承录) in Hard/Normal mode without a prior Crazy clear.");
 
             // Group C: v1.0.0.6 parity & QoL (default ON)
             EnableBattleSpeedBoost = config.Bind(

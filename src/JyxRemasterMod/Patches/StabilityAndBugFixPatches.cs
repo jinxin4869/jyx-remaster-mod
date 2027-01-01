@@ -278,7 +278,7 @@ namespace JyxRemasterMod.Patches
             {
                 seen.Add(t);
                 text += string.Format(
-                    "<color='red'>{0}</color> <color='blue'>【消耗武学常识:{1}】</color>\n<color='black'>{2}</color>\n\n",
+                    "<color='#9E231B'>{0}</color> <color='#1D4D6B'>【消耗武学常识:{1}】</color>\n<color='#261E16'>{2}</color>\n\n",
                     t,
                     Resource.GetTalentCost(t),
                     Resource.GetTalentDesc(t));
@@ -291,7 +291,7 @@ namespace JyxRemasterMod.Patches
                 {
                     seen.Add(eqTalent);
                     text += string.Format(
-                        "<color='yellow'>{0}</color> <color='blue'>【装备/武学被动生效】</color>\n<color='black'>{1}</color>\n\n",
+                        "<color='#8A4B08'>{0}</color> <color='#1D4D6B'>【装备/武学被动生效】</color>\n<color='#261E16'>{1}</color>\n\n",
                         eqTalent,
                         Resource.GetTalentDesc(eqTalent));
                 }

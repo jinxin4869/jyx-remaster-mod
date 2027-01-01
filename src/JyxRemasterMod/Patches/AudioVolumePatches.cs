@@ -74,6 +74,27 @@ namespace JyxRemasterMod.Patches
             SyncRowVisual(__instance.transform.FindChild(EffectRowName), AudioVolumeService.EffectVolume, Configer.IsEffectOn);
         }
 
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(SystemPanelUI), nameof(SystemPanelUI.CancelButtonClicked))]
+        private static void SystemPanelCancelFlushPostfix()
+        {
+            AudioVolumeService.FlushIfDirty();
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(SystemPanelUI), nameof(SystemPanelUI.Save))]
+        private static void SystemPanelSaveFlushPostfix()
+        {
+            AudioVolumeService.FlushIfDirty();
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(SystemPanelUI), nameof(SystemPanelUI.Load))]
+        private static void SystemPanelLoadFlushPostfix()
+        {
+            AudioVolumeService.FlushIfDirty();
+        }
+
         private static void EnsureAndSyncVolumeSliders(SystemPanelUI panel)
         {
             Canvas.ForceUpdateCanvases();

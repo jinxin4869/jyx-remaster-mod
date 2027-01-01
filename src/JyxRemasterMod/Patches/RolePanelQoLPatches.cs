@@ -28,11 +28,6 @@ namespace JyxRemasterMod.Patches
         private static readonly FieldInfo LeftPanelRoleField = AccessTools.Field(typeof(LeftPointPanelUI), "_role");
         private static readonly FieldInfo LeftPanelUiField = AccessTools.Field(typeof(LeftPointPanelUI), "_ui");
 
-        private static Image[] _roleStepBgs;
-        private static Text[] _roleStepTxts;
-        private static Image[] _popupStepBgs;
-        private static Text[] _popupStepTxts;
-
         private static int GetEffectiveStep()
         {
             if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
@@ -53,11 +48,27 @@ namespace JyxRemasterMod.Patches
             return 0;
         }
 
-        private static void SyncStepSelectors()
+        private static void SyncStepRow(Transform rowTf)
         {
-            int idx = GetStepIndex(UiDisplaySettingsService.StatAllocStep);
-            UiControlFactory.SyncSegmentedSelection(_roleStepBgs, _roleStepTxts, idx);
-            UiControlFactory.SyncSegmentedSelection(_popupStepBgs, _popupStepTxts, idx);
+            if (rowTf == null)
+            {
+                return;
+            }
+
+            int activeIndex = GetStepIndex(UiDisplaySettingsService.StatAllocStep);
+            Image[] bgs = new Image[StepLabels.Length];
+            Text[] txts = new Text[StepLabels.Length];
+            for (int i = 0; i < StepLabels.Length; i++)
+            {
+                Transform optTf = rowTf.FindChild("Option_" + i);
+                if (optTf != null)
+                {
+                    bgs[i] = optTf.GetComponent<Image>();
+                    txts[i] = optTf.GetComponentInChildren<Text>();
+                }
+            }
+
+            UiControlFactory.SyncSegmentedSelection(bgs, txts, activeIndex);
         }
 
         [HarmonyPostfix]
@@ -76,8 +87,11 @@ namespace JyxRemasterMod.Patches
                 Text sample = __instance.ShuxingPanel.GetComponentInChildren<Text>();
                 Font font = sample != null && sample.font != null ? sample.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
 
+                Image[] unusedBgs;
+                Text[] unusedTxts;
+                Transform capturedParent = __instance.ShuxingPanel.transform;
                 GameObject row = UiControlFactory.CreateSegmentedRow(
-                    __instance.ShuxingPanel.transform,
+                    capturedParent,
                     __instance.ShuxingPanel.layer,
                     RoleStepRowName,
                     "每次加点",
@@ -90,15 +104,18 @@ namespace JyxRemasterMod.Patches
                     {
                         UiDisplaySettingsService.StatAllocStep = StepPresets[idx];
                         AudioManager.Instance.PlayEffect("音效.装备");
-                        SyncStepSelectors();
+                        if (capturedParent != null)
+                        {
+                            SyncStepRow(capturedParent.FindChild(RoleStepRowName));
+                        }
                     },
-                    out _roleStepBgs,
-                    out _roleStepTxts);
+                    out unusedBgs,
+                    out unusedTxts);
                 existing = row.transform;
             }
 
             existing.gameObject.SetActive(isActive);
-            SyncStepSelectors();
+            SyncStepRow(existing);
         }
 
         [HarmonyPostfix]
@@ -116,8 +133,11 @@ namespace JyxRemasterMod.Patches
                 Text sample = __instance.GetComponentInChildren<Text>();
                 Font font = sample != null && sample.font != null ? sample.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
 
-                UiControlFactory.CreateSegmentedRow(
-                    __instance.transform,
+                Image[] unusedBgs;
+                Text[] unusedTxts;
+                Transform capturedPopup = __instance.transform;
+                GameObject row = UiControlFactory.CreateSegmentedRow(
+                    capturedPopup,
                     __instance.gameObject.layer,
                     PopupStepRowName,
                     "每次加点",
@@ -130,13 +150,17 @@ namespace JyxRemasterMod.Patches
                     {
                         UiDisplaySettingsService.StatAllocStep = StepPresets[idx];
                         AudioManager.Instance.PlayEffect("音效.装备");
-                        SyncStepSelectors();
+                        if (capturedPopup != null)
+                        {
+                            SyncStepRow(capturedPopup.FindChild(PopupStepRowName));
+                        }
                     },
-                    out _popupStepBgs,
-                    out _popupStepTxts);
+                    out unusedBgs,
+                    out unusedTxts);
+                existing = row.transform;
             }
 
-            SyncStepSelectors();
+            SyncStepRow(existing);
         }
 
         private static bool ApplyRolePanelStat(RolePanelUI ui, Func<Role, int> getter, Action<Role, int> setter)

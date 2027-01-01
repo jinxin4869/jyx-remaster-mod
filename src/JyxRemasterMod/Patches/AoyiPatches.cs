@@ -250,15 +250,16 @@ namespace JyxRemasterMod.Patches
                 }
             }
 
+            // World A high-contrast ink tokens readable on aged Xuan paper (#E6DAC0)
             StringBuilder sb = new StringBuilder();
-            sb.Append("\n\n<color='#FF99FF'>【可触发奥义】</color>");
+            sb.Append("\n\n<color='#7A1E16'>【可触发奥义】</color>");
             if (!string.IsNullOrEmpty(pinnedName))
             {
-                sb.AppendFormat(" <color='yellow'>★已锁定：{0}</color>", pinnedName);
+                sb.AppendFormat(" <color='#8A4B08'>★已锁定：{0}</color>", pinnedName);
             }
             else if (distinctNames.Count > 1)
             {
-                sb.Append(" <color='#CCCCCC'>(自动优先高阶)</color>");
+                sb.Append(" <color='#5E4E3C'>(自动优先高阶)</color>");
             }
             sb.Append("\n");
 
@@ -279,17 +280,17 @@ namespace JyxRemasterMod.Patches
 
                 string statusTag = owner == null
                     ? string.Empty
-                    : (allOk ? "<color='green'>(√)</color>" : "<color='red'>(×)</color>");
-                string nameColor = isDimmed ? "#888888" : (isPinned ? "yellow" : "#FFCCFF");
+                    : (allOk ? "<color='#1E5C32'>(√)</color>" : "<color='#9E231B'>(×)</color>");
+                string nameColor = isDimmed ? "#7A6E60" : (isPinned ? "#8A4B08" : "#6B1D3B");
 
                 sb.AppendFormat("{0}<color='{1}'>{2}</color>", statusTag, nameColor, ao.Name);
                 if (owner != null)
                 {
-                    sb.AppendFormat(" <color='cyan'>概率:{0:0.#}%→{1:0.#}%</color>", basePct, effPct);
+                    sb.AppendFormat(" <color='#1D4D6B'>概率:{0:0.#}%→{1:0.#}%</color>", basePct, effPct);
                 }
                 else
                 {
-                    sb.AppendFormat(" <color='cyan'>基础概率:{0:0.#}%</color>", basePct);
+                    sb.AppendFormat(" <color='#1D4D6B'>基础概率:{0:0.#}%</color>", basePct);
                 }
                 sb.Append("\n");
 
@@ -305,7 +306,7 @@ namespace JyxRemasterMod.Patches
                         string condText = FormatCondition(cond);
                         if (owner != null)
                         {
-                            sb.AppendFormat(" + <color='{0}'>{1}</color>", ok ? "green" : "red", condText);
+                            sb.AppendFormat(" + <color='{0}'>{1}</color>", ok ? "#1E5C32" : "#9E231B", condText);
                         }
                         else
                         {
@@ -317,7 +318,7 @@ namespace JyxRemasterMod.Patches
 
                 // Buffs
                 string buffInfo = string.IsNullOrEmpty(ao.buff) ? "继承原技特效(+15%威力)" : ao.buff.Replace("#", " / ");
-                sb.AppendFormat("  效果: <color='#DDDDDD'>{0}</color>\n", buffInfo);
+                sb.AppendFormat("  效果: <color='#4A3B2C'>{0}</color>\n", buffInfo);
             }
 
             Transform textTf = __instance.transform.FindChild("SelectPanel");
@@ -329,13 +330,14 @@ namespace JyxRemasterMod.Patches
                     Text contentText = innerTextTf.GetComponent<Text>();
                     if (contentText != null)
                     {
-                        contentText.text = contentText.text + sb.ToString();
+                        contentText.text = NormalizeXuanPaperRichText(contentText.text) + sb.ToString();
                     }
                 }
             }
 
-            // If multiple distinct Aoyis exist and pinning is enabled, repurpose the unused ConfirmButton as a pin cycler
-            if (Plugin.OverrideConfig.EnableAoyiPriorityAndPin.Value && distinctNames.Count > 1)
+            // Only repurpose ConfirmButton as an Aoyi pin cycler when in read-only inspection mode (no existing callback)
+            bool hasExistingConfirm = DetailConfirmCallbackField != null && DetailConfirmCallbackField.GetValue(__instance) != null;
+            if (Plugin.OverrideConfig.EnableAoyiPriorityAndPin.Value && distinctNames.Count > 1 && !hasExistingConfirm)
             {
                 Transform btnTf = __instance.transform.FindChild("ConfirmButton");
                 if (btnTf != null)
@@ -502,6 +504,20 @@ namespace JyxRemasterMod.Patches
                 return "天赋:" + cond.value;
             }
             return cond.value;
+        }
+
+        internal static string NormalizeXuanPaperRichText(string raw)
+        {
+            if (string.IsNullOrEmpty(raw))
+            {
+                return raw;
+            }
+
+            return raw
+                .Replace("<color='cyan'>", "<color='#1D4D6B'>")
+                .Replace("<color='yellow'>", "<color='#8A4B08'>")
+                .Replace("<color='green'>", "<color='#1E5C32'>")
+                .Replace("<color='red'>", "<color='#9E231B'>");
         }
     }
 }

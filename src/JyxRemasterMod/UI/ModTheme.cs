@@ -49,13 +49,15 @@ namespace JyxRemasterMod.UI
 
         public static Sprite GetSolidSprite()
         {
-            if (_solidSprite == null)
+            if (_solidSprite == null || _solidSprite.texture == null)
             {
                 Texture2D tex = new Texture2D(2, 2, TextureFormat.ARGB32, false);
                 Color[] pixels = { Color.white, Color.white, Color.white, Color.white };
                 tex.SetPixels(pixels);
                 tex.Apply();
+                tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
                 _solidSprite = Sprite.Create(tex, new Rect(0f, 0f, 2f, 2f), new Vector2(0.5f, 0.5f));
+                _solidSprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
             }
 
             return _solidSprite;
@@ -67,7 +69,7 @@ namespace JyxRemasterMod.UI
         /// </summary>
         public static Sprite GetCheckmarkSprite()
         {
-            if (_checkmarkSprite == null)
+            if (_checkmarkSprite == null || _checkmarkSprite.texture == null)
             {
                 const int size = 64;
                 Texture2D tex = new Texture2D(size, size, TextureFormat.ARGB32, false);
@@ -95,7 +97,9 @@ namespace JyxRemasterMod.UI
 
                 tex.SetPixels(pixels);
                 tex.Apply();
+                tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
                 _checkmarkSprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
+                _checkmarkSprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
             }
 
             return _checkmarkSprite;

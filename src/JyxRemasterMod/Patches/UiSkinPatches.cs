@@ -2,29 +2,85 @@ using System.Collections.Generic;
 using HarmonyLib;
 using JyGame;
 using JyxRemasterMod.Services;
+using JyxRemasterMod.UI;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace JyxRemasterMod.Patches
 {
     /// <summary>
-    /// Applies optional custom UI skin PNGs from Mod/UI/Skins/ across major Unity panels
-    /// without modifying any original game files:
-    /// - panel_options.png     -> SystemPanelUI World A card background
-    /// - dialog_frame.png      -> DialogPanel/_dialogBoxbg (+ ContentText safe wrap bounds)
-    /// - dialog_head_frame.png -> DialogPanel/_headbgKuang
-    /// - panel_item_menu.png   -> ItemMenu/_bg (and default fallback for secondary parchment screens)
-    /// - panel_detail.png      -> ItemSkillDetailPanel/_bg
-    /// - panel_role.png        -> RolePanel/_bg
-    /// - role_tab_plaque.png   -> RolePanel/Buttons/* tab buttons
+    /// Applies optional custom UI skin PNGs from Mod/UI/Skins/ across all major Unity panels
+    /// and Wave 2 shared controls without modifying any original game files:
+    /// - panel_options.png       -> SystemPanelUI World A card background
+    /// - dialog_frame.png        -> DialogPanel/_dialogBoxbg (+ ContentText safe wrap bounds)
+    /// - dialog_head_frame.png   -> DialogPanel/_headbgKuang
+    /// - panel_item_menu.png     -> ItemMenu/_bg (and default fallback for secondary parchment screens)
+    /// - panel_detail.png        -> ItemSkillDetailPanel/_bg (+ Xuan-paper rich-text contrast pass)
+    /// - panel_role.png          -> RolePanel/_bg
+    /// - role_tab_plaque.png     -> RolePanel/Buttons/* tab buttons
     /// - equip_slot_wuqi/fangju/shipin/jingshu.png -> RolePanel empty equipment slots
-    /// - Secondary screens (each supports a dedicated PNG or falls back to panel_item_menu.png):
-    ///   panel_select_role, panel_battle_result, panel_log, panel_team,
-    ///   panel_achievement, panel_save, panel_battle_role_list
+    /// - ui_button_primary.png   -> Primary action buttons (确定 / 出战！ / ConfirmButton / 存档)
+    /// - ui_button_secondary.png -> Secondary/tab buttons (江湖历练 / 我的成就 / 武学精通 / ConfirmButton2)
+    /// - ui_close_btn.png        -> Circular bronze-cinnabar 'X' close buttons across all modal panels
+    /// - panel_team_card.png     -> TeamRoleItem vertical Xuan-paper character card
     /// </summary>
     [HarmonyPatch]
     internal static class UiSkinPatches
     {
+        private static void ApplyCloseButtonSkin(Transform closeBtnTf)
+        {
+            if (closeBtnTf == null)
+            {
+                return;
+            }
+
+            Image img = closeBtnTf.GetComponent<Image>();
+            if (UiSkinService.TryApplySkin(img, "ui_close_btn", true, true))
+            {
+                RectTransform rt = closeBtnTf as RectTransform;
+                if (rt != null && rt.sizeDelta.x >= 90f && rt.sizeDelta.y >= 90f)
+                {
+                    rt.sizeDelta = new Vector2(78f, 78f);
+                }
+            }
+        }
+
+        private static void ApplyStyledButtonSkin(Transform btnTf, string skinKey, bool restyleTextToIvory)
+        {
+            if (btnTf == null)
+            {
+                return;
+            }
+
+            Image img = btnTf.GetComponent<Image>();
+            if (!UiSkinService.TryApplySkin(img, skinKey, false, true))
+            {
+                return;
+            }
+
+            if (!restyleTextToIvory)
+            {
+                return;
+            }
+
+            Text[] texts = btnTf.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                Text t = texts[i];
+                t.color = ModTheme.IvoryText;
+                Outline[] outlines = t.GetComponents<Outline>();
+                for (int j = 0; j < outlines.Length; j++)
+                {
+                    outlines[j].enabled = false;
+                }
+                Shadow[] shadows = t.GetComponents<Shadow>();
+                for (int j = 0; j < shadows.Length; j++)
+                {
+                    shadows[j].enabled = false;
+                }
+            }
+        }
+
         [HarmonyPostfix]
         [HarmonyPatch(typeof(DialogUI), nameof(DialogUI.Show), new[] { typeof(StoryAction), typeof(CommonSettings.VoidCallBack) })]
         private static void DialogShowSkinPostfix(DialogUI __instance)
@@ -93,6 +149,12 @@ namespace JyxRemasterMod.Patches
             {
                 UiSkinService.TryApplySkin(bg.GetComponent<Image>(), "panel_item_menu", false, true);
             }
+
+            Transform selectMenuTf = __instance.transform.FindChild("SelectMenu");
+            if (selectMenuTf != null)
+            {
+                ApplyCloseButtonSkin(selectMenuTf.FindChild("CancelButton"));
+            }
         }
 
         [HarmonyPostfix]
@@ -121,6 +183,25 @@ namespace JyxRemasterMod.Patches
             {
                 UiSkinService.TryApplySkin(bg.GetComponent<Image>(), "panel_detail", false, true);
             }
+
+            // Ensure vanilla yellow/cyan rich-text tags remain legible on bright Xuan paper
+            Transform sp = panel.transform.FindChild("SelectPanel");
+            if (sp != null)
+            {
+                Transform txtTf = sp.FindChild("Text");
+                if (txtTf != null)
+                {
+                    Text contentText = txtTf.GetComponent<Text>();
+                    if (contentText != null && !string.IsNullOrEmpty(contentText.text))
+                    {
+                        contentText.text = AoyiPatches.NormalizeXuanPaperRichText(contentText.text);
+                    }
+                }
+            }
+
+            ApplyCloseButtonSkin(panel.transform.FindChild("CancelButton"));
+            ApplyStyledButtonSkin(panel.transform.FindChild("ConfirmButton"), "ui_button_primary", true);
+            ApplyStyledButtonSkin(panel.transform.FindChild("ConfirmButton2"), "ui_button_secondary", true);
         }
 
         [HarmonyPostfix]
@@ -138,6 +219,8 @@ namespace JyxRemasterMod.Patches
                 UiSkinService.TryApplySkin(bg.GetComponent<Image>(), "panel_role", false, true);
             }
 
+            ApplyCloseButtonSkin(__instance.transform.FindChild("CancelButton"));
+
             Transform buttons = __instance.transform.FindChild("Buttons");
             if (buttons != null)
             {
@@ -147,7 +230,7 @@ namespace JyxRemasterMod.Patches
                     Image tabImg = child.GetComponent<Image>();
                     if (tabImg != null)
                     {
-                        UiSkinService.TryApplySkin(tabImg, "role_tab_plaque", false, true);
+                        UiSkinService.TryApplySkin(tabImg, "role_tab_plaque", true, true);
                     }
                 }
             }
@@ -187,15 +270,26 @@ namespace JyxRemasterMod.Patches
 
         private static void ApplyRoleSelectPanelSkin(RoleSelectMenu menu)
         {
-            if (!Plugin.OverrideConfig.EnableCustomUiSkins.Value || menu == null || menu.transform.parent == null)
+            if (!Plugin.OverrideConfig.EnableCustomUiSkins.Value || menu == null)
             {
                 return;
             }
 
-            Transform bg = menu.transform.parent.FindChild("_background");
-            if (bg != null)
+            if (menu.transform.parent != null)
             {
-                UiSkinService.TryApplySkinWithFallback(bg.GetComponent<Image>(), "panel_select_role", "panel_item_menu", false, true);
+                Transform bg = menu.transform.parent.FindChild("_background");
+                if (bg != null)
+                {
+                    UiSkinService.TryApplySkinWithFallback(bg.GetComponent<Image>(), "panel_select_role", "panel_item_menu", false, true);
+                }
+            }
+
+            ApplyStyledButtonSkin(menu.transform.FindChild("ConfrmPanel"), "ui_button_primary", true);
+
+            Transform sm = menu.transform.FindChild("SelectMenu");
+            if (sm != null)
+            {
+                ApplyCloseButtonSkin(sm.FindChild("CancelButton"));
             }
         }
 
@@ -215,6 +309,8 @@ namespace JyxRemasterMod.Patches
                 "panel_item_menu",
                 false,
                 true);
+
+            ApplyStyledButtonSkin(__instance.battleResultObj.transform.FindChild("ConfirmButton"), "ui_button_primary", true);
         }
 
         // 3. 江湖日志 (MapRoot/Canvas/LogPanel/_bg — skips narrow in-battle combat log sidebar)
@@ -222,20 +318,24 @@ namespace JyxRemasterMod.Patches
         [HarmonyPatch(typeof(LogMenu), nameof(LogMenu.Show))]
         private static void LogMenuSkinPostfix(LogMenu __instance)
         {
-            if (!Plugin.OverrideConfig.EnableCustomUiSkins.Value || __instance == null || __instance.transform.parent == null)
+            if (!Plugin.OverrideConfig.EnableCustomUiSkins.Value || __instance == null)
             {
                 return;
             }
 
-            Transform parent = __instance.transform.parent;
-            Transform bg = parent.FindChild("_bg");
-            if (bg != null)
+            if (__instance.transform.parent != null)
             {
-                UiSkinService.TryApplySkinWithFallback(bg.GetComponent<Image>(), "panel_log", "panel_item_menu", false, true);
+                Transform bg = __instance.transform.parent.FindChild("_bg");
+                if (bg != null)
+                {
+                    UiSkinService.TryApplySkinWithFallback(bg.GetComponent<Image>(), "panel_log", "panel_item_menu", false, true);
+                }
             }
+
+            ApplyCloseButtonSkin(__instance.transform.FindChild("CancelButton"));
         }
 
-        // 4. 队伍 (MapRoot/Canvas/TeamPanel/_background)
+        // 4. 队伍 (MapRoot/Canvas/TeamPanel/_background + vertical TeamRoleItem cards)
         [HarmonyPostfix]
         [HarmonyPatch(typeof(TeamPanelUI), nameof(TeamPanelUI.Show))]
         private static void TeamPanelSkinPostfix(TeamPanelUI __instance)
@@ -250,9 +350,31 @@ namespace JyxRemasterMod.Patches
             {
                 UiSkinService.TryApplySkinWithFallback(bg.GetComponent<Image>(), "panel_team", "panel_item_menu", false, true);
             }
+
+            Transform sm = __instance.transform.FindChild("SelectMenu");
+            if (sm != null)
+            {
+                ApplyCloseButtonSkin(sm.FindChild("CancelButton"));
+            }
         }
 
-        // 5. 江湖历练 / 我的成就 / 武学精通 (MapRoot/Canvas/AchievementPanel/_bg)
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(TeamRoleItemUI), nameof(TeamRoleItemUI.Bind))]
+        private static void TeamRoleItemSkinPostfix(TeamRoleItemUI __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableCustomUiSkins.Value || __instance == null)
+            {
+                return;
+            }
+
+            Transform cardBg = __instance.transform.FindChild("_bg");
+            if (cardBg != null)
+            {
+                UiSkinService.TryApplySkin(cardBg.GetComponent<Image>(), "panel_team_card", false, true);
+            }
+        }
+
+        // 5. 江湖历练 / 我的成就 / 武学精通 (MapRoot/Canvas/AchievementPanel/_bg + tab buttons + close)
         [HarmonyPostfix]
         [HarmonyPatch(typeof(AchievementPanelUI), nameof(AchievementPanelUI.Show))]
         private static void AchievementPanelSkinPostfix(AchievementPanelUI __instance)
@@ -267,9 +389,19 @@ namespace JyxRemasterMod.Patches
             {
                 UiSkinService.TryApplySkinWithFallback(bg.GetComponent<Image>(), "panel_achievement", "panel_item_menu", false, true);
             }
+
+            Transform buttons = __instance.transform.FindChild("Buttons");
+            if (buttons != null)
+            {
+                ApplyCloseButtonSkin(buttons.FindChild("ButtonClose"));
+                // Tab buttons have calligraphy Image children; preserve child Image and replace only yellow backing
+                ApplyStyledButtonSkin(buttons.FindChild("ButtonJianghulilian"), "ui_button_secondary", false);
+                ApplyStyledButtonSkin(buttons.FindChild("ButtonWodechengjiu"), "ui_button_secondary", false);
+                ApplyStyledButtonSkin(buttons.FindChild("ButtonWuxuejingtong"), "ui_button_secondary", false);
+            }
         }
 
-        // 6. 存档 / 读档 (MapRoot/Canvas/SavePanel/_bg)
+        // 6. 存档 / 读档 (MapRoot/Canvas/SavePanel/_bg + close)
         [HarmonyPostfix]
         [HarmonyPatch(typeof(SavePanelUI), nameof(SavePanelUI.Show))]
         private static void SavePanelSkinPostfix(SavePanelUI __instance)
@@ -284,9 +416,11 @@ namespace JyxRemasterMod.Patches
             {
                 UiSkinService.TryApplySkinWithFallback(bg.GetComponent<Image>(), "panel_save", "panel_item_menu", false, true);
             }
+
+            ApplyCloseButtonSkin(__instance.transform.FindChild("CloseButton"));
         }
 
-        // 7. 战斗人物一览 (UICanvas/RoleListPanel root Image)
+        // 7. 战斗人物一览 (UICanvas/RoleListPanel root Image + close)
         [HarmonyPostfix]
         [HarmonyPatch(typeof(BattleRoleListPanelUI), nameof(BattleRoleListPanelUI.Show))]
         private static void BattleRoleListSkinPostfix(BattleRoleListPanelUI __instance)
@@ -302,6 +436,12 @@ namespace JyxRemasterMod.Patches
                 "panel_item_menu",
                 false,
                 true);
+
+            Transform sm = __instance.transform.FindChild("SelectMenu");
+            if (sm != null)
+            {
+                ApplyCloseButtonSkin(sm.FindChild("CancelButton"));
+            }
         }
     }
 }

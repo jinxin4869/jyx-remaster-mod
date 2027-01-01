@@ -319,7 +319,7 @@ namespace JyxRemasterMod.Patches
             if (status == ShopStatus.XIANGZI_GET)
             {
                 infoText.text = string.Format(
-                    "请问您取出什么物品？当前总数{0}/{1}（已按品类与稀有度排序）",
+                    "请问您取出什么物品？当前总数{0}/{1}（可点右下角切换排序）",
                     RuntimeData.Instance.XiangziCount,
                     RuntimeData.Instance.MaxXiangziItemCount);
 
@@ -388,7 +388,7 @@ namespace JyxRemasterMod.Patches
 
             // XIANGZI_PUT
             infoText.text = string.Format(
-                "请问您要存入什么物品？当前总数{0}/{1}（已按品类与稀有度排序）",
+                "请问您要存入什么物品？当前总数{0}/{1}（可点右下角切换排序）",
                 RuntimeData.Instance.XiangziCount,
                 RuntimeData.Instance.MaxXiangziItemCount);
             if (RuntimeData.Instance.XiangziCount >= RuntimeData.Instance.MaxXiangziItemCount)

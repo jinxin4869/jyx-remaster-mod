@@ -13,7 +13,7 @@ namespace JyxRemasterMod
     {
         public const string PluginGuid = "com.jyx.remaster";
         public const string PluginName = "JyxRemasterMod";
-        public const string PluginVersion = "0.6.3";
+        public const string PluginVersion = "0.7.0";
 
         internal static ManualLogSource Log { get; private set; }
         internal static OverrideConfig OverrideConfig { get; private set; }
@@ -29,7 +29,8 @@ namespace JyxRemasterMod
             SpriteStore = new SpriteOverrideStore(
                 OverrideConfig.ModRootPath,
                 Log,
-                OverrideConfig.VerboseLogging.Value);
+                OverrideConfig.VerboseLogging.Value,
+                OverrideConfig.LargeTextureCacheCapacity.Value);
             XmlStore = new XmlOverrideStore(
                 OverrideConfig.ModRootPath,
                 Log,
