@@ -79,8 +79,8 @@ namespace JyxRemasterMod.Patches
                     root,
                     layer,
                     CardName,
-                    new Vector2(0f, -8f),
-                    new Vector2(960f, 350f));
+                    new Vector2(0f, -6f),
+                    new Vector2(1012f, 366f));
                 card.transform.SetSiblingIndex(1);
 
                 UiControlFactory.CreateSectionHeader(
@@ -89,10 +89,10 @@ namespace JyxRemasterMod.Patches
                     "LeftSectionHeader",
                     "系统与音频",
                     uiFont,
-                    new Vector2(-446f, 144f),
-                    438f);
+                    new Vector2(-470f, 150f),
+                    456f);
 
-                UiControlFactory.CreateVerticalDivider(card.transform, layer, "CenterDivider", 20f, 294f);
+                UiControlFactory.CreateVerticalDivider(card.transform, layer, "CenterDivider", 16f, 308f);
 
                 UiControlFactory.CreateSectionHeader(
                     card.transform,
@@ -100,8 +100,8 @@ namespace JyxRemasterMod.Patches
                     "RightSectionHeader",
                     "重制版设定 (MOD)",
                     uiFont,
-                    new Vector2(46f, 144f),
-                    400f);
+                    new Vector2(44f, 150f),
+                    426f);
 
                 cardTf = card.transform;
             }
@@ -138,7 +138,7 @@ namespace JyxRemasterMod.Patches
                         trt.anchorMin = new Vector2(0.5f, 0.5f);
                         trt.anchorMax = new Vector2(0.5f, 0.5f);
                         trt.pivot = new Vector2(0f, 0.5f);
-                        trt.anchoredPosition = new Vector2(-446f, 84f - i * 52f);
+                        trt.anchoredPosition = new Vector2(-470f, 88f - i * 54f);
                         trt.sizeDelta = new Vector2(260f, 40f);
                     }
 
@@ -169,8 +169,8 @@ namespace JyxRemasterMod.Patches
                     hrt.anchorMin = new Vector2(0.5f, 0.5f);
                     hrt.anchorMax = new Vector2(0.5f, 0.5f);
                     hrt.pivot = new Vector2(0f, 0.5f);
-                    hrt.anchoredPosition = new Vector2(-478f, -242f);
-                    hrt.sizeDelta = new Vector2(460f, 38f);
+                    hrt.anchoredPosition = new Vector2(-504f, -248f);
+                    hrt.sizeDelta = new Vector2(480f, 38f);
                 }
 
                 Text ht = hotKeyTf.GetComponent<Text>();
@@ -193,29 +193,29 @@ namespace JyxRemasterMod.Patches
 
             UiControlFactory.RestyleActionButton(
                 root.FindChild("MenuButton"),
-                new Vector2(60f, -242f),
-                new Vector2(148f, 54f),
+                new Vector2(48f, -248f),
+                new Vector2(158f, 58f),
                 ModTheme.WalnutNeutral,
                 "主菜单");
 
             UiControlFactory.RestyleActionButton(
                 root.FindChild("LoadButton"),
-                new Vector2(226f, -242f),
-                new Vector2(148f, 54f),
+                new Vector2(224f, -248f),
+                new Vector2(158f, 58f),
                 ModTheme.CeladonAction,
                 "读 档");
 
             UiControlFactory.RestyleActionButton(
                 root.FindChild("SaveButton"),
-                new Vector2(392f, -242f),
-                new Vector2(148f, 54f),
+                new Vector2(400f, -248f),
+                new Vector2(158f, 58f),
                 ModTheme.CinnabarSeal,
                 "存 档");
 
             UiControlFactory.RestyleActionButton(
                 root.FindChild("CancelButton"),
-                new Vector2(400f, 232f),
-                new Vector2(160f, 48f),
+                new Vector2(416f, 236f),
+                new Vector2(174f, 52f),
                 ModTheme.ChromeInk,
                 "返回游戏");
 
@@ -229,6 +229,24 @@ namespace JyxRemasterMod.Patches
             if (Plugin.OverrideConfig.EnableGlobalTextScale.Value)
             {
                 UiDisplaySettingsService.ApplyToHierarchy(root, 26);
+
+                // Allow action buttons to scale visibly across 标准(24) / 较大(28) / 超大(31)
+                string[] actionButtonNames = { "MenuButton", "LoadButton", "SaveButton", "CancelButton" };
+                for (int i = 0; i < actionButtonNames.Length; i++)
+                {
+                    Transform btnTf = root.FindChild(actionButtonNames[i]);
+                    if (btnTf != null)
+                    {
+                        Text btnText = btnTf.GetComponentInChildren<Text>();
+                        UiDisplaySettingsService.ApplyToText(btnText, 32, true);
+                    }
+                }
+
+                // Keep the round bonus footer note compact so it never overflows the right frame border
+                if (_roundInfoText != null)
+                {
+                    UiDisplaySettingsService.ApplyToText(_roundInfoText, 18, true);
+                }
             }
         }
 
@@ -245,9 +263,9 @@ namespace JyxRemasterMod.Patches
             colRt.anchoredPosition = Vector2.zero;
             colRt.sizeDelta = Vector2.zero;
 
-            const float startX = 46f;
-            const float labelW = 112f;
-            const float pillsW = 278f;
+            const float startX = 44f;
+            const float labelW = 114f;
+            const float pillsW = 304f;
 
             // Row 0: Global UI Text Scale (标准 / 较大 / 超大)
             UiControlFactory.CreateSegmentedRow(
@@ -277,7 +295,7 @@ namespace JyxRemasterMod.Patches
                 "战斗倍速",
                 BattleSpeedLabels,
                 uiFont,
-                new Vector2(startX, 36f),
+                new Vector2(startX, 34f),
                 labelW,
                 pillsW,
                 delegate(int idx)
@@ -299,7 +317,7 @@ namespace JyxRemasterMod.Patches
                 "周回经验",
                 OffOnLabels,
                 uiFont,
-                new Vector2(startX, -16f),
+                new Vector2(startX, -20f),
                 labelW,
                 pillsW,
                 delegate(int idx)
@@ -319,8 +337,8 @@ namespace JyxRemasterMod.Patches
             nrt.anchorMin = new Vector2(0.5f, 0.5f);
             nrt.anchorMax = new Vector2(0.5f, 0.5f);
             nrt.pivot = new Vector2(0f, 0.5f);
-            nrt.anchoredPosition = new Vector2(startX, -158f);
-            nrt.sizeDelta = new Vector2(400f, 28f);
+            nrt.anchoredPosition = new Vector2(startX, -166f);
+            nrt.sizeDelta = new Vector2(426f, 28f);
             _roundInfoText = noteObj.GetComponent<Text>();
             _roundInfoText.font = uiFont;
             _roundInfoText.fontSize = 15;
@@ -337,7 +355,7 @@ namespace JyxRemasterMod.Patches
                 "箱子排序",
                 OffOnLabels,
                 uiFont,
-                new Vector2(startX, -68f),
+                new Vector2(startX, -74f),
                 labelW,
                 pillsW,
                 delegate(int idx)
@@ -357,7 +375,7 @@ namespace JyxRemasterMod.Patches
                 "奥义优先",
                 OffOnLabels,
                 uiFont,
-                new Vector2(startX, -120f),
+                new Vector2(startX, -128f),
                 labelW,
                 pillsW,
                 delegate(int idx)
@@ -405,8 +423,8 @@ namespace JyxRemasterMod.Patches
                 float activeMult = QualityOfLifePatches.GetNgPlusExpMultiplier();
                 float maxMult = Math.Max(1.0f, Plugin.OverrideConfig.NgPlusExpMaxMultiplier.Value);
                 _roundInfoText.text = Plugin.OverrideConfig.EnableNgPlusExpBoost.Value
-                    ? string.Format("当前第{0}周目：自动经验×{1:0.0}（按周目递增，上限×{2:0.0}）", round, activeMult, maxMult)
-                    : string.Format("当前第{0}周目：周回经验加成已关闭（原版×1.0）", round);
+                    ? string.Format("第{0}周目：自动经验×{1:0.0}（周目递增，上限×{2:0.0}）", round, activeMult, maxMult)
+                    : string.Format("第{0}周目：周回经验已关闭（原版×1.0）", round);
             }
 
             UiControlFactory.SyncSegmentedSelection(

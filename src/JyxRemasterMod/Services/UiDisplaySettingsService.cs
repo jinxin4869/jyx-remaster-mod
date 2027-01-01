@@ -37,7 +37,7 @@ namespace JyxRemasterMod.Services
             }
         }
 
-        public static void ApplyToText(Text text, int maxSize = 44)
+        public static void ApplyToText(Text text, int maxSize = 44, bool overrideMax = false)
         {
             if (text == null)
             {
@@ -56,7 +56,7 @@ namespace JyxRemasterMod.Services
                 marker.MaxFontSize = maxSize;
                 marker.Initialized = true;
             }
-            else if (maxSize < marker.MaxFontSize)
+            else if (overrideMax || maxSize < marker.MaxFontSize)
             {
                 marker.MaxFontSize = maxSize;
             }
