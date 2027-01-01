@@ -22,10 +22,10 @@ namespace JyxRemasterMod.Logic
         public const int TypeAccessories = 3;
         public const int TypeBook = 4;
         public const int TypeMission = 5;
-        public const int TypeSpecial = 6;
-        public const int TypeSpeicalSkillBook = 7;
-        public const int TypeTalentBook = 8;
-        public const int TypeUpgrade = 9;
+        public const int TypeSpeicalSkillBook = 6;
+        public const int TypeTalentBook = 7;
+        public const int TypeUpgrade = 8;
+        public const int TypeSpecial = 9;
         public const int TypeCanzhang = 10;
 
         public static ItemSortMode NormalizeMode(int mode)
@@ -84,7 +84,9 @@ namespace JyxRemasterMod.Logic
                     return 4;
                 case TypeCosta:
                     return 5;
+                case TypeUpgrade:
                 case TypeSpecial:
+                case TypeCanzhang:
                     return 6;
                 default:
                     return 7;

@@ -597,17 +597,16 @@ namespace JyxRemasterMod.Patches
                 RectTransform rt = btnObj.GetComponent<RectTransform>();
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.anchoredPosition = new Vector2(440f, 152f);
-                rt.sizeDelta = new Vector2(154f, 34f);
+                rt.pivot = new Vector2(1f, 0f);
+                rt.sizeDelta = new Vector2(158f, 53f);
 
                 Image img = btnObj.GetComponent<Image>();
                 img.sprite = ModTheme.GetSolidSprite();
-                img.color = ModTheme.WalnutNeutral;
+                img.color = ModTheme.ChromeInk;
 
                 Outline outline = btnObj.GetComponent<Outline>();
                 outline.effectColor = ModTheme.GoldInner;
-                outline.effectDistance = new Vector2(1.2f, -1.2f);
+                outline.effectDistance = new Vector2(1.5f, -1.5f);
 
                 GameObject txtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
                 txtObj.layer = menu.gameObject.layer;
@@ -620,7 +619,7 @@ namespace JyxRemasterMod.Patches
 
                 labelText = txtObj.GetComponent<Text>();
                 labelText.font = font;
-                labelText.fontSize = 16;
+                labelText.fontSize = 20;
                 labelText.alignment = TextAnchor.MiddleCenter;
                 labelText.color = ModTheme.IvoryText;
                 labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -638,10 +637,31 @@ namespace JyxRemasterMod.Patches
                         ItemMenuRefreshMethod.Invoke(capturedMenu, null);
                     }
                 });
+
+                existing = btnObj.transform;
             }
             else
             {
                 labelText = existing.GetComponentInChildren<Text>();
+            }
+
+            // Position cleanly at the bottom-right corner of ItemMenu/_bg (works for both Inventory and Chest/Shop)
+            RectTransform sortRt = existing as RectTransform;
+            if (sortRt != null)
+            {
+                Transform bgTf = menu.transform.FindChild("_bg");
+                RectTransform bgRt = bgTf as RectTransform;
+                if (bgRt != null && bgRt.sizeDelta.x > 200f && bgRt.sizeDelta.y > 150f)
+                {
+                    float rightEdge = bgRt.anchoredPosition.x + bgRt.sizeDelta.x * 0.5f - 24f;
+                    float bottomEdge = bgRt.anchoredPosition.y - bgRt.sizeDelta.y * 0.5f + 22f;
+                    sortRt.anchoredPosition = new Vector2(rightEdge, bottomEdge);
+                }
+                else
+                {
+                    sortRt.anchoredPosition = new Vector2(540f, -296f);
+                }
+                existing.SetAsLastSibling();
             }
 
             if (labelText != null)
