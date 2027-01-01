@@ -578,7 +578,7 @@ namespace JyxRemasterMod.Patches
                         infoText.text = AoyiPatches.NormalizeXuanPaperRichText(infoText.text);
                     }
 
-                    // Nudge InfoText slightly right once so wrapped lines (e.g. 灵鹫宫) never touch the circular portrait frame
+                    // Move InfoText left edge +56px right while keeping right edge fixed so lines clear the circular ring equator
                     if (__instance.MenpaiInfoTextObj.transform.FindChild("JyxMod_MarginFixed") == null)
                     {
                         GameObject marker = new GameObject("JyxMod_MarginFixed");
@@ -586,8 +586,8 @@ namespace JyxRemasterMod.Patches
                         RectTransform irt = infoText.rectTransform;
                         if (irt != null)
                         {
-                            irt.anchoredPosition = new Vector2(irt.anchoredPosition.x + 18f, irt.anchoredPosition.y);
-                            irt.sizeDelta = new Vector2(Mathf.Max(320f, irt.sizeDelta.x - 18f), irt.sizeDelta.y);
+                            irt.anchoredPosition = new Vector2(irt.anchoredPosition.x + 28f, irt.anchoredPosition.y);
+                            irt.sizeDelta = new Vector2(Mathf.Max(320f, irt.sizeDelta.x - 56f), irt.sizeDelta.y);
                         }
                     }
                 }
