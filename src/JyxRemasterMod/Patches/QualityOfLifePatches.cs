@@ -584,6 +584,17 @@ namespace JyxRemasterMod.Patches
             }
 
             Transform existing = menu.transform.FindChild(SortButtonName);
+
+            // Battle Victory screen embeds an offset ItemMenu for loot display; do not show sort button there
+            if (menu.transform.parent != null && menu.transform.parent.name == "BattleResultPanel")
+            {
+                if (existing != null)
+                {
+                    existing.gameObject.SetActive(false);
+                }
+                return;
+            }
+
             Text labelText = null;
             if (existing == null)
             {

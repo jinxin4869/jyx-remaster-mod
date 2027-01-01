@@ -44,11 +44,10 @@ namespace JyxRemasterMod.UI
             int layer,
             string name,
             Vector2 anchoredPos,
-            Vector2 size)
+            Vector2 size,
+            Sprite skinSprite = null)
         {
-            Sprite solid = ModTheme.GetSolidSprite();
-
-            GameObject card = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Outline));
+            GameObject card = new GameObject(name, typeof(RectTransform), typeof(Image));
             card.layer = layer;
             card.transform.SetParent(parent, false);
 
@@ -60,11 +59,21 @@ namespace JyxRemasterMod.UI
             rt.sizeDelta = size;
 
             Image bg = card.GetComponent<Image>();
-            bg.sprite = solid;
-            bg.color = ModTheme.XuanPaper;
             DisableRaycasts(card);
 
-            Outline outerBorder = card.GetComponent<Outline>();
+            if (skinSprite != null)
+            {
+                bg.sprite = skinSprite;
+                bg.type = Image.Type.Simple;
+                bg.color = Color.white;
+                return card;
+            }
+
+            // Procedural World A fallback when custom skin PNG is absent
+            bg.sprite = ModTheme.GetSolidSprite();
+            bg.color = ModTheme.XuanPaper;
+
+            Outline outerBorder = card.AddComponent<Outline>();
             outerBorder.effectColor = ModTheme.BronzeOuter;
             outerBorder.effectDistance = new Vector2(2f, -2f);
 

@@ -52,5 +52,25 @@ namespace JyxRemasterMod.Services
 
             return true;
         }
+
+        public static bool TryApplySkinWithFallback(
+            Image target,
+            string primaryKey,
+            string fallbackKey,
+            bool preserveAspect = false,
+            bool resetColorToWhite = true)
+        {
+            if (TryApplySkin(target, primaryKey, preserveAspect, resetColorToWhite))
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrEmpty(fallbackKey))
+            {
+                return TryApplySkin(target, fallbackKey, preserveAspect, resetColorToWhite);
+            }
+
+            return false;
+        }
     }
 }
