@@ -13,7 +13,7 @@ namespace JyxRemasterMod
     {
         public const string PluginGuid = "com.jyx.remaster";
         public const string PluginName = "JyxRemasterMod";
-        public const string PluginVersion = "0.7.5";
+        public const string PluginVersion = "0.8.0";
 
         internal static ManualLogSource Log { get; private set; }
         internal static OverrideConfig OverrideConfig { get; private set; }

@@ -26,6 +26,8 @@ namespace JyxRemasterMod.Tests
             Run("WudaoTournamentLogic never downgrades an already-better rank on replay", TestWudaoRankImprovement);
             Run("WudaoTournamentLogic parses gauntlet stages and caps stage picks to prevent soft-locks", TestWudaoOneUseLockReserve);
             Run("WudaoTournamentLogic serializes and parses locked character key sets cleanly", TestWudaoLockedRoleSerialization);
+            Run("NpcSkillCatalog defines 19 manuals including symmetric Good/Evil Hanbing True Manuals", TestNpcSkillManualCatalog);
+            Run("NpcSkillCatalog maps all 17 Canzhang scrolls across VIP1-VIP3 and enforces Lv20 Zhou Botong 2nd fight", TestNpcSkillCanzhangAndZhouGate);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -265,6 +267,39 @@ namespace JyxRemasterMod.Tests
             string serialized = WudaoTournamentLogic.SerializeUsedRoleKeys(keys);
             HashSet<string> roundTrip = WudaoTournamentLogic.ParseUsedRoleKeys(serialized);
             Assert(roundTrip.Count == 3 && roundTrip.Contains("郭襄"), "Round-trip serialization must preserve all keys");
+        }
+
+        private static void TestNpcSkillManualCatalog()
+        {
+            Assert(NpcSkillCatalog.Manuals.Length == 19, "Expected 19 manuals (17 standard + 2 True Manuals)");
+            HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+            bool hasHanbingQiTrue = false;
+            bool hasHanbingZhangTrue = false;
+            for (int i = 0; i < NpcSkillCatalog.Manuals.Length; i++)
+            {
+                NpcManualSpec m = NpcSkillCatalog.Manuals[i];
+                Assert(names.Add(m.ItemName), "Duplicate manual item name: " + m.ItemName);
+                if (m.ItemName == "寒冰真气真本" && m.IsInternalSkill && m.TeachMaxLevel == 13) hasHanbingQiTrue = true;
+                if (m.ItemName == "寒冰神掌真本" && !m.IsInternalSkill && m.TeachMaxLevel == 13) hasHanbingZhangTrue = true;
+            }
+            Assert(hasHanbingQiTrue && hasHanbingZhangTrue, "Both symmetric Hanbing True Manuals (Lv13) must be defined");
+        }
+
+        private static void TestNpcSkillCanzhangAndZhouGate()
+        {
+            Assert(NpcSkillCatalog.VipCanzhangs.Length == 17, "Expected 17 Canzhang shop listings");
+            for (int i = 0; i < NpcSkillCatalog.VipCanzhangs.Length; i++)
+            {
+                NpcCanzhangShopSpec cz = NpcSkillCatalog.VipCanzhangs[i];
+                Assert(cz.VipLevel >= 1 && cz.VipLevel <= 3, "VIP level must be 1..3 for " + cz.SkillName);
+                Assert(cz.CanzhangItemName.EndsWith("残章", StringComparison.Ordinal), "Canzhang name must end with 残章");
+            }
+
+            Assert(!NpcSkillCatalog.CanChallengeSeriousZhouBotong(false, 30), "Must beat 1st spar before 2nd Zhou Botong fight");
+            Assert(!NpcSkillCatalog.CanChallengeSeriousZhouBotong(true, 19), "Must reach Lv20 before 2nd Zhou Botong fight");
+            Assert(NpcSkillCatalog.CanChallengeSeriousZhouBotong(true, 20), "Lv20 after 1st win unlocks 2nd Zhou Botong fight");
+            Assert(NpcSkillCatalog.GetOnceEverStoryUnlockKey("七伤拳") == "jyx_mod_story_unlock_七伤拳",
+                "Once-ever story unlock key must be deterministic");
         }
     }
 }

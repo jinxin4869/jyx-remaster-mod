@@ -55,6 +55,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<int> WudaoDanNormalRound { get; }
         public ConfigEntry<int> MasterScrollCrazyRound { get; }
         public ConfigEntry<int> MasterScrollNormalRound { get; }
+        public ConfigEntry<bool> EnableNpcSkillExpansion { get; }
 
         // Quality of Life / v1.0.0.6 parity (default ON)
         public ConfigEntry<bool> EnableBattleSpeedBoost { get; }
@@ -325,6 +326,12 @@ namespace JyxRemasterMod.Core
                 "MasterScrollNormalRound",
                 6,
                 "Minimum Round to unlock Grandmaster Heritage Scroll (大宗师传承录) in Hard/Normal mode without a prior Crazy clear.");
+
+            EnableNpcSkillExpansion = config.Bind(
+                "ContentRestore",
+                "EnableNpcSkillExpansion",
+                true,
+                "Add obtainable manuals/true manuals and Wudao VIP Canzhang scrolls for 17 previously unobtainable NPC skills and revive 8 dead vanilla Aoyis.");
 
             // Group C: v1.0.0.6 parity & QoL (default ON)
             EnableBattleSpeedBoost = config.Bind(
