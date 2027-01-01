@@ -907,18 +907,42 @@ namespace JyxRemasterMod.Patches
                 XmlElement root = doc.DocumentElement;
                 if (root == null) return xml;
 
-                // 1. Allow Normal mode in intro story when configured
-                if (Plugin.OverrideConfig.AllowWudaoInNormalMode.Value)
+                // 1. Rewrite first-visit intro stories (original_武道大会松鼠介绍 & original_武道大会_挑战) to match Offline Gauntlet rules
+                XmlElement intro = root.SelectSingleNode("story[@name='original_武道大会松鼠介绍']") as XmlElement;
+                if (intro != null)
                 {
-                    XmlElement intro = root.SelectSingleNode("story[@name='original_武道大会松鼠介绍']") as XmlElement;
-                    if (intro != null)
+                    intro.RemoveAll();
+                    intro.SetAttribute("name", "original_武道大会松鼠介绍");
+                    AppendStoryAction(doc, intro, "DIALOG", "主角#这又是神马东东，比武打擂的地方吗？");
+                    AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#嘿嘿，这里正是检验队伍综合实力的【离线武道大会】！");
+                    AppendStoryAction(doc, intro, "DIALOG", "主角#离线武道大会？这里是怎么个打法，赢了有什么奖励？");
+                    AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#大会共分VIP5至VIP1五个段位，每段都是【三连战突破赛】，途中不可存档！第三段起压轴战更有5v5门派总力战！");
+                    AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#而且突破三连战里，【每名同伴只能出战一次】，想靠单人包打全部场次可不行，必须好好排兵布阵噢！");
+                    AppendStoryAction(doc, intro, "DIALOG", "主角#听起来很有挑战性啊！战斗里能自己操作吗？输了会直接结束游戏吗？");
+                    AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#放心！每场都能自由切换手动或自动战斗，就算中途惜败也不会结束游戏，整顿后重新挑战该段即可。");
+                    AppendStoryAction(doc, intro, "DIALOG", "汉家松鼠#只要突破段位，就能晋升江湖排名并解锁对应VIP商店，所有已解锁的VIP商店都可以随时自由进入兑换珍宝！");
+
+                    if (!Plugin.OverrideConfig.AllowWudaoInNormalMode.Value)
                     {
-                        XmlNode normalRes = intro.SelectSingleNode("result[@value='original_武道大会_简单模式']");
-                        if (normalRes != null)
-                        {
-                            intro.RemoveChild(normalRes);
-                        }
+                        XmlElement normRes = doc.CreateElement("result");
+                        normRes.SetAttribute("type", "story");
+                        normRes.SetAttribute("value", "original_武道大会_简单模式");
+                        normRes.SetAttribute("ret", "0");
+                        XmlElement cond = doc.CreateElement("condition");
+                        cond.SetAttribute("type", "game_mode");
+                        cond.SetAttribute("value", "normal");
+                        normRes.AppendChild(cond);
+                        intro.AppendChild(normRes);
                     }
+                    AppendStoryResult(doc, intro, "story", "original_武道大会_挑战", "0");
+                }
+
+                XmlElement introReady = root.SelectSingleNode("story[@name='original_武道大会_挑战']") as XmlElement;
+                if (introReady != null)
+                {
+                    introReady.RemoveAll();
+                    introReady.SetAttribute("name", "original_武道大会_挑战");
+                    AppendStoryAction(doc, introReady, "DIALOG", "汉家松鼠#准备好至少3名同伴（推荐9~11名满编阵容）后，再来找我选择【挑战武道大会】即可开始突破三连战！");
                 }
 
                 // 2. Replace stubbed original_武道大会_战 with dynamic Offline Wudao Challenge Hub

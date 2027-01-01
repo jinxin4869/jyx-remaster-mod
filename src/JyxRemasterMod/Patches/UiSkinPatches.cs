@@ -443,5 +443,105 @@ namespace JyxRemasterMod.Patches
                 ApplyCloseButtonSkin(sm.FindChild("CancelButton"));
             }
         }
+
+        // 8. 对话选择面板 (MapRoot/Canvas/SelectPanel/_bg + CancelButton)
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MapUI), nameof(MapUI.LoadSelection), new[] { typeof(StoryAction), typeof(CommonSettings.IntCallBack) })]
+        private static void MapLoadSelectionSkinPostfix(MapUI __instance)
+        {
+            ApplyMapSelectPanelSkin(__instance);
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MapUI), "ExecuteAction")]
+        private static void MapExecuteSelectActionSkinPostfix(MapUI __instance, StoryAction action)
+        {
+            if (action != null && action.type == "SELECT")
+            {
+                ApplyMapSelectPanelSkin(__instance);
+            }
+        }
+
+        private static void ApplyMapSelectPanelSkin(MapUI mapUi)
+        {
+            if (!Plugin.OverrideConfig.EnableCustomUiSkins.Value || mapUi == null || mapUi.SelectPanel == null)
+            {
+                return;
+            }
+
+            Transform sp = mapUi.SelectPanel.transform;
+            Transform bg = sp.FindChild("_bg");
+            if (bg != null)
+            {
+                UiSkinService.TryApplySkinWithFallback(bg.GetComponent<Image>(), "panel_select", "panel_item_menu", false, true);
+            }
+
+            Transform sm = sp.FindChild("SelectMenu");
+            if (sm != null)
+            {
+                ApplyCloseButtonSkin(sm.FindChild("CancelButton"));
+            }
+        }
+
+        // 9. 门派选择界面 (level8: RootCanvas/_kuang, Pic/_headbg, _buttons/ConfirmButton, InfoText contrast)
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MenpaiSelectUI), "Refresh")]
+        private static void MenpaiSelectSkinPostfix(MenpaiSelectUI __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableCustomUiSkins.Value || __instance == null)
+            {
+                return;
+            }
+
+            Transform rootCanvas = __instance.transform;
+            Transform kuang = rootCanvas.FindChild("_kuang");
+            if (kuang == null && __instance.MenpaiNameTextObj != null)
+            {
+                Transform textsParent = __instance.MenpaiNameTextObj.transform.parent;
+                if (textsParent != null)
+                {
+                    kuang = textsParent.parent;
+                }
+            }
+
+            if (kuang != null)
+            {
+                UiSkinService.TryApplySkinWithFallback(kuang.GetComponent<Image>(), "panel_menpai", "panel_item_menu", false, true);
+
+                Transform picTf = kuang.FindChild("Pic");
+                if (picTf != null)
+                {
+                    Transform headBg = picTf.FindChild("_headbg");
+                    if (headBg != null)
+                    {
+                        UiSkinService.TryApplySkin(headBg.GetComponent<Image>(), "dialog_head_frame", true, true);
+                    }
+                }
+
+                Transform btns = kuang.FindChild("_buttons");
+                if (btns != null)
+                {
+                    Transform confirmBtn = btns.FindChild("ConfirmButton");
+                    if (confirmBtn != null)
+                    {
+                        RectTransform crt = confirmBtn as RectTransform;
+                        if (crt != null)
+                        {
+                            crt.sizeDelta = new Vector2(168f, 56f);
+                        }
+                        ApplyStyledButtonSkin(confirmBtn, "ui_button_primary", true);
+                    }
+                }
+            }
+
+            if (__instance.MenpaiInfoTextObj != null)
+            {
+                Text infoText = __instance.MenpaiInfoTextObj.GetComponent<Text>();
+                if (infoText != null && !string.IsNullOrEmpty(infoText.text))
+                {
+                    infoText.text = AoyiPatches.NormalizeXuanPaperRichText(infoText.text);
+                }
+            }
+        }
     }
 }
