@@ -137,7 +137,11 @@ namespace JyxRemasterMod.Patches
                     RectTransform trt = tf as RectTransform;
                     if (trt != null)
                     {
-                        trt.anchoredPosition = new Vector2(-360f, 88f - i * 52f);
+                        trt.anchorMin = new Vector2(0.5f, 0.5f);
+                        trt.anchorMax = new Vector2(0.5f, 0.5f);
+                        trt.pivot = new Vector2(0f, 0.5f);
+                        trt.anchoredPosition = new Vector2(-446f, 84f - i * 52f);
+                        trt.sizeDelta = new Vector2(260f, 40f);
                     }
 
                     RestyleVanillaToggle(tf);
@@ -177,6 +181,15 @@ namespace JyxRemasterMod.Patches
                     ht.alignment = TextAnchor.MiddleLeft;
                     ht.color = ModTheme.IvoryText;
                     ht.fontSize = 18;
+                    ht.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    ht.verticalOverflow = VerticalWrapMode.Overflow;
+
+                    Outline[] hOutlines = hotKeyTf.GetComponents<Outline>();
+                    for (int i = 0; i < hOutlines.Length; i++)
+                    {
+                        hOutlines[i].effectColor = new Color(0f, 0f, 0f, 0.85f);
+                        hOutlines[i].effectDistance = new Vector2(1.2f, -1.2f);
+                    }
                 }
             }
 
@@ -217,7 +230,7 @@ namespace JyxRemasterMod.Patches
 
             if (Plugin.OverrideConfig.EnableGlobalTextScale.Value)
             {
-                UiDisplaySettingsService.ApplyToHierarchy(root, 34);
+                UiDisplaySettingsService.ApplyToHierarchy(root, 26);
             }
         }
 
@@ -391,14 +404,29 @@ namespace JyxRemasterMod.Patches
 
         private static void RestyleVanillaToggle(Transform toggleTf)
         {
+            Toggle toggle = toggleTf.GetComponent<Toggle>();
             Transform bgTf = toggleTf.FindChild("Background");
+            Image bgImg = null;
+
             if (bgTf != null)
             {
-                Image bgImg = bgTf.GetComponent<Image>();
+                RectTransform bgRt = bgTf as RectTransform;
+                if (bgRt != null)
+                {
+                    bgRt.anchorMin = new Vector2(0f, 0.5f);
+                    bgRt.anchorMax = new Vector2(0f, 0.5f);
+                    bgRt.pivot = new Vector2(0f, 0.5f);
+                    bgRt.anchoredPosition = Vector2.zero;
+                    bgRt.sizeDelta = new Vector2(36f, 36f);
+                }
+
+                bgImg = bgTf.GetComponent<Image>();
                 if (bgImg != null)
                 {
                     bgImg.sprite = ModTheme.GetSolidSprite();
-                    bgImg.color = ModTheme.WalnutNeutral;
+                    bgImg.color = (toggle != null && toggle.isOn)
+                        ? ModTheme.CheckboxCheckedBg
+                        : ModTheme.CheckboxUncheckedBg;
                 }
 
                 Outline bgOutline = bgTf.GetComponent<Outline>();
@@ -406,27 +434,65 @@ namespace JyxRemasterMod.Patches
                 {
                     bgOutline = bgTf.gameObject.AddComponent<Outline>();
                 }
-                bgOutline.effectColor = ModTheme.GoldInner;
-                bgOutline.effectDistance = new Vector2(1.2f, -1.2f);
+                bgOutline.effectColor = ModTheme.BronzeOuter;
+                bgOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
                 Transform checkTf = bgTf.FindChild("Checkmark");
                 if (checkTf != null)
                 {
+                    RectTransform chkRt = checkTf as RectTransform;
+                    if (chkRt != null)
+                    {
+                        chkRt.anchorMin = Vector2.zero;
+                        chkRt.anchorMax = Vector2.one;
+                        chkRt.offsetMin = new Vector2(2f, 2f);
+                        chkRt.offsetMax = new Vector2(-2f, -2f);
+                    }
+
                     Image checkImg = checkTf.GetComponent<Image>();
                     if (checkImg != null)
                     {
-                        checkImg.color = ModTheme.CinnabarSeal;
+                        checkImg.sprite = ModTheme.GetCheckmarkSprite();
+                        checkImg.color = ModTheme.IvoryText;
                     }
                 }
+            }
+
+            if (toggle != null && bgImg != null && toggleTf.FindChild("JyxToggleHooked") == null)
+            {
+                GameObject marker = new GameObject("JyxToggleHooked");
+                marker.transform.SetParent(toggleTf, false);
+                Image capturedBg = bgImg;
+                toggle.onValueChanged.AddListener(delegate(bool isOn)
+                {
+                    if (capturedBg != null)
+                    {
+                        capturedBg.color = isOn ? ModTheme.CheckboxCheckedBg : ModTheme.CheckboxUncheckedBg;
+                    }
+                });
             }
 
             Transform labelTf = toggleTf.FindChild("Label");
             if (labelTf != null)
             {
+                RectTransform lblRt = labelTf as RectTransform;
+                if (lblRt != null)
+                {
+                    lblRt.anchorMin = new Vector2(0f, 0.5f);
+                    lblRt.anchorMax = new Vector2(0f, 0.5f);
+                    lblRt.pivot = new Vector2(0f, 0.5f);
+                    lblRt.anchoredPosition = new Vector2(48f, 0f);
+                    lblRt.sizeDelta = new Vector2(210f, 42f);
+                }
+
                 Text labelText = labelTf.GetComponent<Text>();
                 if (labelText != null)
                 {
                     labelText.color = ModTheme.InkTextPrimary;
+                    labelText.alignment = TextAnchor.MiddleLeft;
+                    labelText.fontSize = 21;
+                    labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    labelText.verticalOverflow = VerticalWrapMode.Overflow;
                 }
 
                 // Remove heavy dark outlines meant for white-on-snow text so dark ink stays crisp on Xuan paper

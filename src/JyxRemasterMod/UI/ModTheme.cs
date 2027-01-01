@@ -19,6 +19,8 @@ namespace JyxRemasterMod.UI
         public static readonly Color CinnabarSeal = new Color(0.620f, 0.227f, 0.176f, 0.96f);
         public static readonly Color CeladonAction = new Color(0.227f, 0.337f, 0.298f, 0.96f);
         public static readonly Color WalnutNeutral = new Color(0.267f, 0.212f, 0.157f, 0.95f);
+        public static readonly Color CheckboxUncheckedBg = new Color(0.847f, 0.784f, 0.659f, 0.98f);
+        public static readonly Color CheckboxCheckedBg = new Color(0.659f, 0.220f, 0.169f, 1.00f);
 
         // Typography
         public static readonly Color InkTextPrimary = new Color(0.149f, 0.118f, 0.086f, 1.00f);
@@ -43,6 +45,7 @@ namespace JyxRemasterMod.UI
         public static readonly Color TextOutline = new Color(0f, 0f, 0f, 0.85f);
 
         private static Sprite _solidSprite;
+        private static Sprite _checkmarkSprite;
 
         public static Sprite GetSolidSprite()
         {
@@ -56,6 +59,60 @@ namespace JyxRemasterMod.UI
             }
 
             return _solidSprite;
+        }
+
+        /// <summary>
+        /// Generates a crisp, bold anti-aliased white checkmark sprite (64x64) so Toggle checkmarks
+        /// render cleanly in ivory without multiplying against the vanilla green brush texture.
+        /// </summary>
+        public static Sprite GetCheckmarkSprite()
+        {
+            if (_checkmarkSprite == null)
+            {
+                const int size = 64;
+                Texture2D tex = new Texture2D(size, size, TextureFormat.ARGB32, false);
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+
+                Vector2 a = new Vector2(13f, 32f);
+                Vector2 b = new Vector2(27f, 16f);
+                Vector2 c = new Vector2(52f, 48f);
+                const float halfWidth = 4.8f;
+
+                Color[] pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                        float d1 = DistanceToSegment(p, a, b);
+                        float d2 = DistanceToSegment(p, b, c);
+                        float d = Mathf.Min(d1, d2);
+                        float alpha = Mathf.Clamp01((halfWidth + 1.1f - d) / 1.8f);
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                    }
+                }
+
+                tex.SetPixels(pixels);
+                tex.Apply();
+                _checkmarkSprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
+            }
+
+            return _checkmarkSprite;
+        }
+
+        private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq < 0.0001f)
+            {
+                return Vector2.Distance(p, a);
+            }
+
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+            Vector2 proj = a + ab * t;
+            return Vector2.Distance(p, proj);
         }
     }
 }

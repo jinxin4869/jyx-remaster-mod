@@ -166,7 +166,7 @@ namespace JyxRemasterMod.UI
             rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0f, 0.5f);
             rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(ruleWidth, 32f);
+            rt.sizeDelta = new Vector2(ruleWidth, 42f);
 
             Text t = txtObj.GetComponent<Text>();
             t.font = font;
@@ -176,6 +176,7 @@ namespace JyxRemasterMod.UI
             t.color = ModTheme.CinnabarHeading;
             t.text = title;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
 
             GameObject ruleObj = new GameObject(name + "_Rule", typeof(RectTransform), typeof(Image));
             ruleObj.layer = layer;
@@ -255,6 +256,7 @@ namespace JyxRemasterMod.UI
             lblText.color = ModTheme.InkTextPrimary;
             lblText.text = label;
             lblText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            lblText.verticalOverflow = VerticalWrapMode.Overflow;
             DisableRaycasts(lblObj);
 
             pillBackgrounds = new Image[options.Length];
@@ -311,6 +313,8 @@ namespace JyxRemasterMod.UI
                 bt.alignment = TextAnchor.MiddleCenter;
                 bt.color = ModTheme.ParchmentMutedText;
                 bt.text = options[i];
+                bt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                bt.verticalOverflow = VerticalWrapMode.Overflow;
                 DisableRaycasts(btxtObj);
                 pillTexts[i] = bt;
             }
@@ -378,9 +382,16 @@ namespace JyxRemasterMod.UI
             outline.effectColor = ModTheme.GoldInner;
             outline.effectDistance = new Vector2(1.5f, -1.5f);
 
-            Text txt = buttonTf.GetComponentInChildren<Text>();
-            if (txt != null)
+            Text[] texts = buttonTf.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < texts.Length; i++)
             {
+                Text txt = texts[i];
+                if (i > 0)
+                {
+                    txt.gameObject.SetActive(false);
+                    continue;
+                }
+
                 if (!string.IsNullOrEmpty(labelOverride))
                 {
                     txt.text = labelOverride;
@@ -388,6 +399,20 @@ namespace JyxRemasterMod.UI
                 txt.color = ModTheme.IvoryText;
                 txt.alignment = TextAnchor.MiddleCenter;
                 txt.fontSize = 24;
+                txt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                txt.verticalOverflow = VerticalWrapMode.Overflow;
+
+                Outline[] textOutlines = txt.GetComponents<Outline>();
+                for (int j = 0; j < textOutlines.Length; j++)
+                {
+                    textOutlines[j].enabled = false;
+                }
+
+                Shadow[] textShadows = txt.GetComponents<Shadow>();
+                for (int j = 0; j < textShadows.Length; j++)
+                {
+                    textShadows[j].enabled = false;
+                }
 
                 RectTransform trt = txt.GetComponent<RectTransform>();
                 if (trt != null)
@@ -432,7 +457,7 @@ namespace JyxRemasterMod.UI
             sliderRect.anchorMax = new Vector2(0f, 0.5f);
             sliderRect.pivot = new Vector2(0f, 0.5f);
             sliderRect.anchoredPosition = Vector2.zero;
-            sliderRect.sizeDelta = new Vector2(sliderWidth, 28f);
+            sliderRect.sizeDelta = new Vector2(sliderWidth, 24f);
 
             // Track background
             GameObject bgObj = new GameObject("Background", typeof(RectTransform), typeof(Image), typeof(Outline));
@@ -496,7 +521,7 @@ namespace JyxRemasterMod.UI
             handleObj.transform.SetParent(handleAreaObj.transform, false);
 
             RectTransform handleRect = handleObj.GetComponent<RectTransform>();
-            handleRect.sizeDelta = new Vector2(14f, 22f);
+            handleRect.sizeDelta = new Vector2(14f, 0f);
 
             Image handleImg = handleObj.GetComponent<Image>();
             handleImg.sprite = solid;

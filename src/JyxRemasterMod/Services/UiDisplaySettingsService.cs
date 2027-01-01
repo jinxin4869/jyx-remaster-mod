@@ -10,6 +10,7 @@ namespace JyxRemasterMod.Services
     internal sealed class JyxBaseFontSizeMarker : MonoBehaviour
     {
         public int BaseFontSize;
+        public int MaxFontSize;
         public bool Initialized;
     }
 
@@ -52,14 +53,24 @@ namespace JyxRemasterMod.Services
             if (!marker.Initialized)
             {
                 marker.BaseFontSize = text.fontSize > 0 ? text.fontSize : 18;
+                marker.MaxFontSize = maxSize;
                 marker.Initialized = true;
             }
+            else if (maxSize < marker.MaxFontSize)
+            {
+                marker.MaxFontSize = maxSize;
+            }
 
-            text.fontSize = UiTextScaleCalculator.ComputeScaledFontSize(
+            int scaled = UiTextScaleCalculator.ComputeScaledFontSize(
                 marker.BaseFontSize,
                 TextScaleMode,
                 12,
-                maxSize);
+                marker.MaxFontSize);
+            text.fontSize = scaled;
+            if (text.rectTransform != null && text.rectTransform.rect.height > 0f && text.rectTransform.rect.height < scaled + 8f)
+            {
+                text.verticalOverflow = VerticalWrapMode.Overflow;
+            }
         }
 
         public static void ApplyToHierarchy(Transform root, int maxSize = 44)
@@ -91,7 +102,13 @@ namespace JyxRemasterMod.Services
                 Text t = m.GetComponent<Text>();
                 if (t != null)
                 {
-                    t.fontSize = UiTextScaleCalculator.ComputeScaledFontSize(m.BaseFontSize, mode, 12, 44);
+                    int cap = m.MaxFontSize > 0 ? m.MaxFontSize : 44;
+                    int scaled = UiTextScaleCalculator.ComputeScaledFontSize(m.BaseFontSize, mode, 12, cap);
+                    t.fontSize = scaled;
+                    if (t.rectTransform != null && t.rectTransform.rect.height > 0f && t.rectTransform.rect.height < scaled + 8f)
+                    {
+                        t.verticalOverflow = VerticalWrapMode.Overflow;
+                    }
                 }
             }
         }
