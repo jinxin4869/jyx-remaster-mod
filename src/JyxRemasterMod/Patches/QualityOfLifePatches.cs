@@ -5,6 +5,8 @@ using System.Reflection;
 using HarmonyLib;
 using JyGame;
 using JyxRemasterMod.Logic;
+using JyxRemasterMod.Services;
+using JyxRemasterMod.UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -24,6 +26,8 @@ namespace JyxRemasterMod.Patches
         private static readonly FieldInfo ItemMenuCallbackField = AccessTools.Field(typeof(ItemMenu), "_callback");
         private static readonly FieldInfo ItemMenuCancelCallbackField = AccessTools.Field(typeof(ItemMenu), "_cancelCallback");
         private static readonly FieldInfo ItemMenuIsItemActiveCallbackField = AccessTools.Field(typeof(ItemMenu), "_isItemActiveCallback");
+        private static readonly MethodInfo ItemMenuRefreshMethod = AccessTools.Method(typeof(ItemMenu), "Refresh");
+        private const string SortButtonName = "JyxMod_SortButton";
 
         private static bool _inRoleAddExp;
 
@@ -422,6 +426,44 @@ namespace JyxRemasterMod.Patches
                     AudioManager.Instance.PlayEffect("音效.装备");
                     ShopShowMethod.Invoke(__instance, new object[] { ShopStatus.XIANGZI_PUT });
                 });
+
+                // Expose ConfirmButton2 as "同种全部存入" when player owns multiple copies and chest has space
+                int ownedCount;
+                int freeSlots = RuntimeData.Instance.MaxXiangziItemCount - RuntimeData.Instance.XiangziCount;
+                if (RuntimeData.Instance.Items.TryGetValue(selected, out ownedCount) && ownedCount > 1 && freeSlots > 1)
+                {
+                    int depositCount = Math.Min(ownedCount, freeSlots);
+                    Transform btn2Tf = itemDetailPanel.transform.FindChild("ConfirmButton2");
+                    if (btn2Tf != null)
+                    {
+                        btn2Tf.gameObject.SetActive(true);
+                        Transform txt2 = btn2Tf.FindChild("Text");
+                        if (txt2 != null)
+                        {
+                            Text t = txt2.GetComponent<Text>();
+                            if (t != null)
+                            {
+                                t.text = string.Format("同种存入({0})", depositCount);
+                            }
+                        }
+
+                        CommonSettings.VoidCallBack depositAllCb = delegate
+                        {
+                            int curFree = RuntimeData.Instance.MaxXiangziItemCount - RuntimeData.Instance.XiangziCount;
+                            int curOwned;
+                            RuntimeData.Instance.Items.TryGetValue(selected, out curOwned);
+                            int moveCnt = Math.Min(curOwned, curFree);
+                            if (moveCnt > 0)
+                            {
+                                RuntimeData.Instance.xiangziAddItem(selected, moveCnt);
+                                RuntimeData.Instance.addItem(selected, -moveCnt);
+                                AudioManager.Instance.PlayEffect("音效.装备");
+                            }
+                            ShopShowMethod.Invoke(__instance, new object[] { ShopStatus.XIANGZI_PUT });
+                        };
+                        DetailConfirm2CallbackField.SetValue(itemDetailPanel, depositAllCb);
+                    }
+                }
             }, null, delegate(object obj)
             {
                 ItemInstance itemInstance = obj as ItemInstance;
@@ -490,9 +532,13 @@ namespace JyxRemasterMod.Patches
                 }
             }
 
+            ItemSortMode sortMode = UiDisplaySettingsService.ItemSortMode;
             list.Sort((x, y) => ItemSortKey.Compare(
                 (int)x.Key.Type, x.Key.level, x.Key.Name, x.Key.PK,
-                (int)y.Key.Type, y.Key.level, y.Key.Name, y.Key.PK));
+                (int)y.Key.Type, y.Key.level, y.Key.Name, y.Key.PK,
+                sortMode));
+
+            EnsureItemMenuSortButton(__instance, sortMode);
 
             for (int i = 0; i < list.Count; i++)
             {
@@ -528,6 +574,80 @@ namespace JyxRemasterMod.Patches
             }
 
             return false;
+        }
+
+        private static void EnsureItemMenuSortButton(ItemMenu menu, ItemSortMode currentMode)
+        {
+            if (menu == null)
+            {
+                return;
+            }
+
+            Transform existing = menu.transform.FindChild(SortButtonName);
+            Text labelText = null;
+            if (existing == null)
+            {
+                Text sample = menu.GetComponentInChildren<Text>();
+                Font font = sample != null && sample.font != null ? sample.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+                GameObject btnObj = new GameObject(SortButtonName, typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
+                btnObj.layer = menu.gameObject.layer;
+                btnObj.transform.SetParent(menu.transform, false);
+
+                RectTransform rt = btnObj.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(440f, 152f);
+                rt.sizeDelta = new Vector2(154f, 34f);
+
+                Image img = btnObj.GetComponent<Image>();
+                img.sprite = ModTheme.GetSolidSprite();
+                img.color = ModTheme.WalnutNeutral;
+
+                Outline outline = btnObj.GetComponent<Outline>();
+                outline.effectColor = ModTheme.GoldInner;
+                outline.effectDistance = new Vector2(1.2f, -1.2f);
+
+                GameObject txtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+                txtObj.layer = menu.gameObject.layer;
+                txtObj.transform.SetParent(btnObj.transform, false);
+                RectTransform trt = txtObj.GetComponent<RectTransform>();
+                trt.anchorMin = Vector2.zero;
+                trt.anchorMax = Vector2.one;
+                trt.offsetMin = Vector2.zero;
+                trt.offsetMax = Vector2.zero;
+
+                labelText = txtObj.GetComponent<Text>();
+                labelText.font = font;
+                labelText.fontSize = 16;
+                labelText.alignment = TextAnchor.MiddleCenter;
+                labelText.color = ModTheme.IvoryText;
+                labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                labelText.verticalOverflow = VerticalWrapMode.Overflow;
+
+                ItemMenu capturedMenu = menu;
+                Button btn = btnObj.GetComponent<Button>();
+                btn.targetGraphic = img;
+                btn.onClick.AddListener(delegate
+                {
+                    UiDisplaySettingsService.ItemSortMode = ItemSortKey.NextMode(UiDisplaySettingsService.ItemSortMode);
+                    AudioManager.Instance.PlayEffect("音效.装备");
+                    if (capturedMenu != null && ItemMenuRefreshMethod != null)
+                    {
+                        ItemMenuRefreshMethod.Invoke(capturedMenu, null);
+                    }
+                });
+            }
+            else
+            {
+                labelText = existing.GetComponentInChildren<Text>();
+            }
+
+            if (labelText != null)
+            {
+                labelText.text = ItemSortKey.GetModeLabel(currentMode);
+            }
         }
 
         private static Dictionary<ItemInstance, int> SortItemsForDisplay(Dictionary<ItemInstance, int> source)

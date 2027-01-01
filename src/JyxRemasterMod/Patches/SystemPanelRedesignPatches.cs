@@ -106,6 +106,11 @@ namespace JyxRemasterMod.Patches
                 cardTf = card.transform;
             }
 
+            if (cardTf != null)
+            {
+                UiSkinService.TryApplySkin(cardTf.GetComponent<Image>(), "panel_options", false, true);
+            }
+
             // 2. Align & restyle vanilla toggles inside the left half of the Xuan-paper card
             if (togglesRoot != null)
             {

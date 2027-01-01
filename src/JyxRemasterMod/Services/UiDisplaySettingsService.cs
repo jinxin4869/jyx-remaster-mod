@@ -20,6 +20,8 @@ namespace JyxRemasterMod.Services
     internal static class UiDisplaySettingsService
     {
         private const string TextScalePrefKey = "config.jyx_mod_text_scale";
+        private const string ItemSortModePrefKey = "config.jyx_mod_item_sort_mode";
+        private const string StatAllocStepPrefKey = "config.jyx_mod_stat_alloc_step";
 
         public static int TextScaleMode
         {
@@ -34,6 +36,35 @@ namespace JyxRemasterMod.Services
                 PlayerPrefs.SetInt(TextScalePrefKey, normalized);
                 PlayerPrefs.Save();
                 RefreshAllTrackedTextsInScene();
+            }
+        }
+
+        public static ItemSortMode ItemSortMode
+        {
+            get
+            {
+                int saved = PlayerPrefs.GetInt(ItemSortModePrefKey, (int)ItemSortMode.CategoryThenRarity);
+                return ItemSortKey.NormalizeMode(saved);
+            }
+            set
+            {
+                PlayerPrefs.SetInt(ItemSortModePrefKey, (int)value);
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static int StatAllocStep
+        {
+            get
+            {
+                int saved = PlayerPrefs.GetInt(StatAllocStepPrefKey, 1);
+                return StatAllocationCalculator.NormalizeStep(saved);
+            }
+            set
+            {
+                int normalized = StatAllocationCalculator.NormalizeStep(value);
+                PlayerPrefs.SetInt(StatAllocStepPrefKey, normalized);
+                PlayerPrefs.Save();
             }
         }
 

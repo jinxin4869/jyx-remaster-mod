@@ -18,6 +18,8 @@ namespace JyxRemasterMod.Tests
             Run("TalentSkillMatcher repairs Shaolin Rulai Qianshou and Jiuyin typos without double-applying", TestTalentSkillMatcher);
             Run("AtomicFileWriter creates directories, writes content, and preserves .bak backup", TestAtomicFileWriter);
             Run("UiTextScaleCalculator scales standard, large, extra-large and clamps bounds", TestUiTextScaleCalculator);
+            Run("ItemSortKey supports cycling CategoryThenRarity, RarityDesc, and NameAsc", TestItemSortModes);
+            Run("StatAllocationCalculator computes +1/+5/+10 deltas respecting leftpoints and 200 cap", TestStatAllocationCalculator);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -144,6 +146,34 @@ namespace JyxRemasterMod.Tests
             Assert(UiTextScaleCalculator.ComputeScaledFontSize(20, UiTextScaleCalculator.ModeLarge) == 23, "Large mode must scale 20 -> 23");
             Assert(UiTextScaleCalculator.ComputeScaledFontSize(20, UiTextScaleCalculator.ModeExtraLarge) == 26, "ExtraLarge mode must scale 20 -> 26");
             Assert(UiTextScaleCalculator.ComputeScaledFontSize(40, UiTextScaleCalculator.ModeExtraLarge, 12, 34) == 34, "Must clamp at configured maxSize");
+        }
+
+        private static void TestItemSortModes()
+        {
+            Assert(ItemSortKey.NextMode(ItemSortMode.CategoryThenRarity) == ItemSortMode.RarityDesc, "Next after Category must be Rarity");
+            Assert(ItemSortKey.NextMode(ItemSortMode.RarityDesc) == ItemSortMode.NameAsc, "Next after Rarity must be Name");
+            Assert(ItemSortKey.NextMode(ItemSortMode.NameAsc) == ItemSortMode.CategoryThenRarity, "Next after Name must wrap to Category");
+
+            // In RarityDesc mode, a level-9 weapon sorts BEFORE a level-1 book
+            Assert(ItemSortKey.Compare(
+                ItemSortKey.TypeWeapon, 9, "倚天剑", "w",
+                ItemSortKey.TypeBook, 1, "基本拳法", "b",
+                ItemSortMode.RarityDesc) < 0, "RarityDesc must prioritize higher level over category");
+
+            // In NameAsc mode, "A" sorts before "B" regardless of category/rarity
+            Assert(ItemSortKey.Compare(
+                ItemSortKey.TypeCosta, 1, "A药", "c",
+                ItemSortKey.TypeBook, 9, "B书", "b",
+                ItemSortMode.NameAsc) < 0, "NameAsc must sort by name first");
+        }
+
+        private static void TestStatAllocationCalculator()
+        {
+            Assert(StatAllocationCalculator.ComputeDelta(100, 25, 10) == 10, "Normal +10 step should allocate 10");
+            Assert(StatAllocationCalculator.ComputeDelta(100, 4, 10) == 4, "Should cap at remaining leftPoints");
+            Assert(StatAllocationCalculator.ComputeDelta(197, 20, 10) == 3, "Should cap at 200 manual ceiling");
+            Assert(StatAllocationCalculator.ComputeDelta(200, 20, 5) == 0, "At 200 ceiling delta must be 0");
+            Assert(StatAllocationCalculator.NormalizeStep(7) == 5, "Step 7 normalizes to 5");
         }
     }
 }

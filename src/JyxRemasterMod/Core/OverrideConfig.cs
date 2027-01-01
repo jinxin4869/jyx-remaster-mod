@@ -61,6 +61,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableVolumeSliders { get; }
         public ConfigEntry<bool> EnableWorldAUiRedesign { get; }
         public ConfigEntry<bool> EnableGlobalTextScale { get; }
+        public ConfigEntry<bool> EnableCustomUiSkins { get; }
+        public ConfigEntry<bool> EnableBatchStatAllocation { get; }
 
         public string ModRootPath { get; }
 
@@ -339,6 +341,18 @@ namespace JyxRemasterMod.Core
                 "EnableGlobalTextScale",
                 true,
                 "[UI] Apply the user-selected global text scale (标准 / 较大 / 超大) across dialogue, detail panels, and Options.");
+
+            EnableCustomUiSkins = config.Bind(
+                "UI",
+                "EnableCustomUiSkins",
+                true,
+                "[UI] Load optional custom UI skin PNGs from Mod/UI/Skins/ (panel backgrounds, dialog frames, role tabs, equipment slots).");
+
+            EnableBatchStatAllocation = config.Bind(
+                "QualityOfLife",
+                "EnableBatchStatAllocation",
+                true,
+                "[QoL] Add +1 / +5 / +10 batch stat allocation selector (and Shift=+5 / Ctrl=+10 shortcuts) to RolePanelUI and LeftPointPanelUI.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

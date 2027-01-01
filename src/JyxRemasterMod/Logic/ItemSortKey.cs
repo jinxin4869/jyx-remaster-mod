@@ -2,9 +2,16 @@ using System;
 
 namespace JyxRemasterMod.Logic
 {
+    public enum ItemSortMode
+    {
+        CategoryThenRarity = 0,
+        RarityDesc = 1,
+        NameAsc = 2
+    }
+
     /// <summary>
     /// Pure, Unity-independent item ordering logic shared by chest, inventory, and shop UIs.
-    /// Orders items by category priority -> rarity descending -> name ascending -> PK ascending.
+    /// Supports cycling between Category->Rarity, Rarity descending, and Name ascending.
     /// </summary>
     public static class ItemSortKey
     {
@@ -20,6 +27,45 @@ namespace JyxRemasterMod.Logic
         public const int TypeTalentBook = 8;
         public const int TypeUpgrade = 9;
         public const int TypeCanzhang = 10;
+
+        public static ItemSortMode NormalizeMode(int mode)
+        {
+            if (mode == (int)ItemSortMode.RarityDesc)
+            {
+                return ItemSortMode.RarityDesc;
+            }
+            if (mode == (int)ItemSortMode.NameAsc)
+            {
+                return ItemSortMode.NameAsc;
+            }
+            return ItemSortMode.CategoryThenRarity;
+        }
+
+        public static ItemSortMode NextMode(ItemSortMode current)
+        {
+            switch (current)
+            {
+                case ItemSortMode.CategoryThenRarity:
+                    return ItemSortMode.RarityDesc;
+                case ItemSortMode.RarityDesc:
+                    return ItemSortMode.NameAsc;
+                default:
+                    return ItemSortMode.CategoryThenRarity;
+            }
+        }
+
+        public static string GetModeLabel(ItemSortMode mode)
+        {
+            switch (mode)
+            {
+                case ItemSortMode.RarityDesc:
+                    return "排序：稀有度";
+                case ItemSortMode.NameAsc:
+                    return "排序：名称";
+                default:
+                    return "排序：品类·稀有";
+            }
+        }
 
         public static int GetCategoryRank(int itemType)
         {
@@ -47,8 +93,37 @@ namespace JyxRemasterMod.Logic
 
         public static int Compare(
             int typeA, int levelA, string nameA, string pkA,
-            int typeB, int levelB, string nameB, string pkB)
+            int typeB, int levelB, string nameB, string pkB,
+            ItemSortMode mode = ItemSortMode.CategoryThenRarity)
         {
+            if (mode == ItemSortMode.RarityDesc)
+            {
+                int rCmp = levelB.CompareTo(levelA);
+                if (rCmp != 0)
+                {
+                    return rCmp;
+                }
+                int tCmp = GetCategoryRank(typeA).CompareTo(GetCategoryRank(typeB));
+                if (tCmp != 0)
+                {
+                    return tCmp;
+                }
+                int nCmp = string.CompareOrdinal(nameA ?? string.Empty, nameB ?? string.Empty);
+                return nCmp != 0 ? nCmp : string.CompareOrdinal(pkA ?? string.Empty, pkB ?? string.Empty);
+            }
+
+            if (mode == ItemSortMode.NameAsc)
+            {
+                int nCmp = string.CompareOrdinal(nameA ?? string.Empty, nameB ?? string.Empty);
+                if (nCmp != 0)
+                {
+                    return nCmp;
+                }
+                int rCmp = levelB.CompareTo(levelA);
+                return rCmp != 0 ? rCmp : string.CompareOrdinal(pkA ?? string.Empty, pkB ?? string.Empty);
+            }
+
+            // Default: CategoryThenRarity
             int typeCmp = GetCategoryRank(typeA).CompareTo(GetCategoryRank(typeB));
             if (typeCmp != 0)
             {
