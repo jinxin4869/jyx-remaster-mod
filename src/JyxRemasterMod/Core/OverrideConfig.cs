@@ -81,6 +81,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableUnifiedEscapeClose { get; }
         public ConfigEntry<bool> EnableTianguanGuaranteedToken { get; }
         public ConfigEntry<bool> TianguanGrantAllUnownedTokens { get; }
+        public ConfigEntry<bool> EnableCumulativeTrialRoleRewards { get; }
 
         public string ModRootPath { get; }
 
@@ -479,6 +480,12 @@ namespace JyxRemasterMod.Core
                 "TianguanGrantAllUnownedTokens",
                 false,
                 "[Tianguan] When false (default), clearing 江湖异人 awards 1 unowned Tianguan token per clear; when true, awards all missing tokens at once.");
+
+            EnableCumulativeTrialRoleRewards = config.Bind(
+                "QualityOfLife",
+                "EnableCumulativeTrialRoleRewards",
+                true,
+                "[Progression] Fix vanilla NextZhoumuClear() wiping TrialRoles and make Pilitang TrialRoles opening rewards (3/6/9/12/15/20+) cumulative across all reached tiers.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

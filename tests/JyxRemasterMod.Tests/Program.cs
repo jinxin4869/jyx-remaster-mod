@@ -37,6 +37,8 @@ namespace JyxRemasterMod.Tests
             Run("WorldMapMemoLogic counts actionable items accurately for top-left seal badge", TestWorldMapMemoActionableCount);
             Run("TianguanRewardLogic awards next unowned Tianguan token in order and supports all-unowned mode", TestTianguanGuaranteedTokens);
             Run("TianguanRewardLogic falls back cleanly when all 5 Tianguan tokens are already owned", TestTianguanAllOwnedFallback);
+            Run("TrialRolesRewardLogic counts unique non-empty trial roles ignoring vanilla leading '#'", TestTrialRolesUniqueCount);
+            Run("TrialRolesRewardLogic accumulates rewards across all reached tiers (3/6/9/12/15/20+)", TestTrialRolesCumulativeRewards);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -428,6 +430,26 @@ namespace JyxRemasterMod.Tests
             string[] fallback = TianguanRewardLogic.PickGuaranteedTokens(_ => true, false, 3);
             Assert(fallback.Length == 1 && fallback[0] == TianguanRewardLogic.AllTianguanTokens[3],
                 "When all 5 tokens are already owned, must still guarantee 1 token deterministically");
+        }
+
+        private static void TestTrialRolesUniqueCount()
+        {
+            Assert(TrialRolesRewardLogic.CountCompletedTrialRoles("") == 0, "Empty string must count as 0");
+            Assert(TrialRolesRewardLogic.CountCompletedTrialRoles("#主角#杨过") == 2, "Leading '#' must not inflate count to 3");
+            Assert(TrialRolesRewardLogic.CountCompletedTrialRoles("#主角#杨过#小龙女#杨过#") == 3, "Duplicates and trailing '#' must be ignored");
+        }
+
+        private static void TestTrialRolesCumulativeRewards()
+        {
+            Assert(TrialRolesRewardLogic.GetCumulativeRewardItems(2).Length == 0, "Below 3 must grant 0 items");
+            Assert(TrialRolesRewardLogic.GetCumulativeRewardItems(3).Length == 2, "3 roles -> 2 items (tier 3)");
+            Assert(TrialRolesRewardLogic.GetCumulativeRewardItems(6).Length == 4, "6 roles -> 4 items (tiers 3+6)");
+            Assert(TrialRolesRewardLogic.GetCumulativeRewardItems(9).Length == 7, "9 roles -> 7 items (tiers 3+6+9)");
+            Assert(TrialRolesRewardLogic.GetCumulativeRewardItems(12).Length == 10, "12 roles -> 10 items (tiers 3..12)");
+            Assert(TrialRolesRewardLogic.GetCumulativeRewardItems(15).Length == 12, "15 roles -> 12 items (tiers 3..15)");
+            string[] all20 = TrialRolesRewardLogic.GetCumulativeRewardItems(20);
+            Assert(all20.Length == 13 && all20[0] == "王母蟠桃" && all20[12] == "真葵花宝典",
+                "20+ roles must accumulate all 13 items from 王母蟠桃 through 真葵花宝典");
         }
     }
 }
