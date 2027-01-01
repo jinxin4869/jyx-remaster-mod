@@ -513,12 +513,13 @@ namespace JyxRemasterMod.Patches
                 return raw;
             }
 
+            // Luminous, jewel-toned World A colors calibrated for crisp legibility on Xuan paper (#E6DAC0)
             return raw
-                .Replace("<color='cyan'>", "<color='#1D4D6B'>")
-                .Replace("<color='yellow'>", "<color='#8A4B08'>")
-                .Replace("<color='green'>", "<color='#1E5C32'>")
-                .Replace("<color='red'>", "<color='#9E231B'>")
-                .Replace("<color='magenta'>", "<color='#6B1D3B'>");
+                .Replace("<color='cyan'>", "<color='#0F6E8C'>")
+                .Replace("<color='yellow'>", "<color='#B45309'>")
+                .Replace("<color='green'>", "<color='#1E7E45'>")
+                .Replace("<color='red'>", "<color='#C0392B'>")
+                .Replace("<color='magenta'>", "<color='#8E24AA'>");
         }
     }
 }

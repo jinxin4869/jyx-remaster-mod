@@ -530,6 +530,27 @@ namespace JyxRemasterMod.Patches
                             crt.sizeDelta = new Vector2(168f, 56f);
                         }
                         ApplyStyledButtonSkin(confirmBtn, "ui_button_primary", true);
+
+                        // Center the vanilla Text child inside the rectangular button (vanilla offset sat below the checkmark)
+                        Text[] btnTexts = confirmBtn.GetComponentsInChildren<Text>(true);
+                        for (int i = 0; i < btnTexts.Length; i++)
+                        {
+                            Text bt = btnTexts[i];
+                            bt.alignment = TextAnchor.MiddleCenter;
+                            bt.fontSize = 26;
+                            bt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                            bt.verticalOverflow = VerticalWrapMode.Overflow;
+                            RectTransform trt = bt.rectTransform;
+                            if (trt != null)
+                            {
+                                trt.anchorMin = Vector2.zero;
+                                trt.anchorMax = Vector2.one;
+                                trt.pivot = new Vector2(0.5f, 0.5f);
+                                trt.offsetMin = Vector2.zero;
+                                trt.offsetMax = Vector2.zero;
+                                trt.anchoredPosition = Vector2.zero;
+                            }
+                        }
                     }
                 }
             }
@@ -537,9 +558,38 @@ namespace JyxRemasterMod.Patches
             if (__instance.MenpaiInfoTextObj != null)
             {
                 Text infoText = __instance.MenpaiInfoTextObj.GetComponent<Text>();
-                if (infoText != null && !string.IsNullOrEmpty(infoText.text))
+                if (infoText != null)
                 {
-                    infoText.text = AoyiPatches.NormalizeXuanPaperRichText(infoText.text);
+                    // Remove muddy dark outlines meant for white text so bright jewel-toned Xuan-paper ink renders crisply
+                    Outline[] outlines = __instance.MenpaiInfoTextObj.GetComponents<Outline>();
+                    for (int i = 0; i < outlines.Length; i++)
+                    {
+                        outlines[i].enabled = false;
+                    }
+                    Shadow[] shadows = __instance.MenpaiInfoTextObj.GetComponents<Shadow>();
+                    for (int i = 0; i < shadows.Length; i++)
+                    {
+                        shadows[i].enabled = false;
+                    }
+
+                    infoText.color = ModTheme.InkTextPrimary;
+                    if (!string.IsNullOrEmpty(infoText.text))
+                    {
+                        infoText.text = AoyiPatches.NormalizeXuanPaperRichText(infoText.text);
+                    }
+
+                    // Nudge InfoText slightly right once so wrapped lines (e.g. 灵鹫宫) never touch the circular portrait frame
+                    if (__instance.MenpaiInfoTextObj.transform.FindChild("JyxMod_MarginFixed") == null)
+                    {
+                        GameObject marker = new GameObject("JyxMod_MarginFixed");
+                        marker.transform.SetParent(__instance.MenpaiInfoTextObj.transform, false);
+                        RectTransform irt = infoText.rectTransform;
+                        if (irt != null)
+                        {
+                            irt.anchoredPosition = new Vector2(irt.anchoredPosition.x + 18f, irt.anchoredPosition.y);
+                            irt.sizeDelta = new Vector2(Mathf.Max(320f, irt.sizeDelta.x - 18f), irt.sizeDelta.y);
+                        }
+                    }
                 }
             }
         }
