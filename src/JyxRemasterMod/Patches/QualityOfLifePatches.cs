@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using JyGame;
+using JyxRemasterMod.Logic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -454,25 +455,9 @@ namespace JyxRemasterMod.Patches
                 }
             }
 
-            list.Sort((x, y) =>
-            {
-                int typeCmp = GetItemTypeSortRank(x.Key.Type).CompareTo(GetItemTypeSortRank(y.Key.Type));
-                if (typeCmp != 0)
-                {
-                    return typeCmp;
-                }
-                int rarityCmp = y.Key.level.CompareTo(x.Key.level);
-                if (rarityCmp != 0)
-                {
-                    return rarityCmp;
-                }
-                int nameCmp = string.CompareOrdinal(x.Key.Name, y.Key.Name);
-                if (nameCmp != 0)
-                {
-                    return nameCmp;
-                }
-                return string.CompareOrdinal(x.Key.PK, y.Key.PK);
-            });
+            list.Sort((x, y) => ItemSortKey.Compare(
+                (int)x.Key.Type, x.Key.level, x.Key.Name, x.Key.PK,
+                (int)y.Key.Type, y.Key.level, y.Key.Name, y.Key.PK));
 
             for (int i = 0; i < list.Count; i++)
             {
@@ -532,26 +517,7 @@ namespace JyxRemasterMod.Patches
 
         private static int GetItemTypeSortRank(ItemType type)
         {
-            switch (type)
-            {
-                case ItemType.Book:
-                case ItemType.SpeicalSkillBook:
-                    return 0;
-                case ItemType.TalentBook:
-                    return 1;
-                case ItemType.Weapon:
-                    return 2;
-                case ItemType.Armor:
-                    return 3;
-                case ItemType.Accessories:
-                    return 4;
-                case ItemType.Costa:
-                    return 5;
-                case ItemType.Special:
-                    return 6;
-                default:
-                    return 7;
-            }
+            return ItemSortKey.GetCategoryRank((int)type);
         }
     }
 }

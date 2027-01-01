@@ -13,7 +13,7 @@ namespace JyxRemasterMod
     {
         public const string PluginGuid = "com.jyx.remaster";
         public const string PluginName = "JyxRemasterMod";
-        public const string PluginVersion = "0.4.2";
+        public const string PluginVersion = "0.4.3";
 
         internal static ManualLogSource Log { get; private set; }
         internal static OverrideConfig OverrideConfig { get; private set; }
@@ -38,28 +38,12 @@ namespace JyxRemasterMod
             EnsureModDirectories(OverrideConfig.ModRootPath);
 
             _harmony = new Harmony(PluginGuid);
-            int patchedClasses = 0;
-            int totalClasses = 0;
-            Type[] types = Assembly.GetExecutingAssembly().GetTypes();
-            for (int i = 0; i < types.Length; i++)
-            {
-                Type type = types[i];
-                if (type.GetCustomAttributes(typeof(HarmonyPatch), false).Length == 0)
-                {
-                    continue;
-                }
-
-                totalClasses++;
-                try
-                {
-                    _harmony.CreateClassProcessor(type).Patch();
-                    patchedClasses++;
-                }
-                catch (Exception ex)
-                {
-                    Log.LogError(string.Format("[Harmony] Failed to patch class {0}: {1}", type.FullName, ex));
-                }
-            }
+            int totalClasses;
+            int patchedClasses = HarmonyPatchLoader.PatchAllIsolated(
+                _harmony,
+                Assembly.GetExecutingAssembly(),
+                Log,
+                out totalClasses);
 
             Log.LogInfo(string.Format(
                 "{0} v{1} initialized ({2}/{3} patch classes). Mod root: {4}",

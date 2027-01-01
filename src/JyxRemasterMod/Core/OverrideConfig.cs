@@ -25,6 +25,11 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> FixAchievementMaxLevelDisplay { get; }
         public ConfigEntry<bool> ShowEffectiveCapInMaxLevelDialog { get; }
         public ConfigEntry<bool> PreventZhoumuDoubleCount { get; }
+        public ConfigEntry<bool> FixSaveAtomicity { get; }
+        public ConfigEntry<bool> FixXilianAndItemBugs { get; }
+        public ConfigEntry<bool> FixNullInternalSkillGuards { get; }
+        public ConfigEntry<bool> FixTalentSkillNameMismatches { get; }
+        public ConfigEntry<bool> FixWeightedMoveRange { get; }
 
         // Aoyi enhancements (default ON)
         public ConfigEntry<bool> FixEmptyBuffAoyis { get; }
@@ -149,6 +154,36 @@ namespace JyxRemasterMod.Core
                 "FixAchievementMaxLevelDisplay",
                 true,
                 "[Progression] Display effective skill MaxLevel (including Zhoumu bonus) in the Achievements Wuxue list.");
+
+            FixSaveAtomicity = config.Bind(
+                "BugFixes",
+                "FixSaveAtomicity",
+                true,
+                "[H1] Write saves atomically via temp file + 1-generation .bak backup and guard corrupted save decoding.");
+
+            FixXilianAndItemBugs = config.Bind(
+                "BugFixes",
+                "FixXilianAndItemBugs",
+                true,
+                "[H2/H3/M2] Prevent xilian dictionary key corruption, GenerateRandomTrigger infinite loop freeze, and ItemInstance.HasTalent parameter shadowing.");
+
+            FixNullInternalSkillGuards = config.Bind(
+                "BugFixes",
+                "FixNullInternalSkillGuards",
+                true,
+                "[H4] Guard RolePanelUI, Role.Attack, and Role.Defence against NullReferenceException when no internal skill is equipped.");
+
+            FixTalentSkillNameMismatches = config.Bind(
+                "BugFixes",
+                "FixTalentSkillNameMismatches",
+                true,
+                "[M1] Repair talent skill-name typos so 易经伐髓 boosts 如来千手法 and 射雕英雄/玲珑璇玑 boost 九阴神功/九阴白骨爪.");
+
+            FixWeightedMoveRange = config.Bind(
+                "BugFixes",
+                "FixWeightedMoveRange",
+                true,
+                "[M3] Use weighted Dijkstra in BattleAI.GetMoveRange so cost-2 enemy ZOC tiles never prematurely block cheaper cost-1 paths.");
 
             ShowEffectiveCapInMaxLevelDialog = config.Bind(
                 "QualityOfLife",
