@@ -76,6 +76,9 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableGlobalTextScale { get; }
         public ConfigEntry<bool> EnableCustomUiSkins { get; }
         public ConfigEntry<bool> EnableBatchStatAllocation { get; }
+        public ConfigEntry<bool> EnableBattleHudEnhancements { get; }
+        public ConfigEntry<bool> EnableWorldMapMemoHud { get; }
+        public ConfigEntry<bool> EnableUnifiedEscapeClose { get; }
 
         public string ModRootPath { get; }
 
@@ -444,6 +447,24 @@ namespace JyxRemasterMod.Core
                 "EnableBatchStatAllocation",
                 true,
                 "[QoL] Add +1 / +5 / +10 batch stat allocation selector (and Shift=+5 / Ctrl=+10 shortcuts) to RolePanelUI and LeftPointPanelUI.");
+
+            EnableBattleHudEnhancements = config.Bind(
+                "UI",
+                "EnableBattleHudEnhancements",
+                true,
+                "[UI] Add Battle HUD Plan 1 enhancements: 2-boost speed pill (1.8x -> 3.0x -> 4.5x), non-hover compact overhead buff/debuff pills with remaining turns, and hover tooltip remaining turns.");
+
+            EnableWorldMapMemoHud = config.Bind(
+                "UI",
+                "EnableWorldMapMemoHud",
+                true,
+                "[UI] Add collapsible top-left World Map '江湖备忘' memo HUD tracking major storylines, Wudao Tournament rank, and current-round Hidden Boss rewards.");
+
+            EnableUnifiedEscapeClose = config.Bind(
+                "QualityOfLife",
+                "EnableUnifiedEscapeClose",
+                true,
+                "[QoL] Allow pressing Esc to safely close Battle sub-modals (ItemDetail/RoleList/Log) and ShopUI/Chest overlays.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

@@ -48,6 +48,12 @@ namespace JyxRemasterMod.Patches
 
         private static void ApplyConfiguredBattleSpeed()
         {
+            // When BattleHudPatches is enabled, it manages the 2-boost speed cycle (1.8x -> 3.0x -> 4.5x).
+            if (Plugin.OverrideConfig.EnableBattleHudEnhancements.Value)
+            {
+                return;
+            }
+
             if (!Plugin.OverrideConfig.EnableBattleSpeedBoost.Value)
             {
                 return;

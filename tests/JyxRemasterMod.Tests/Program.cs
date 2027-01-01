@@ -31,6 +31,10 @@ namespace JyxRemasterMod.Tests
             Run("HiddenBossSkillLogic partitions 5 Mojia and 2 Heiyan exclusive Lv12 manuals", TestHiddenBossCatalog);
             Run("HiddenBossSkillLogic enforces Male=Moyang, Female=Moyin, Neutral(阉人)=Both equip rules", TestHiddenBossGenderAndEunuchRule);
             Run("HiddenBossSkillLogic tracks separate per-round claim keys and clamps configurable boss HP", TestHiddenBossClaimAndHpClamp);
+            Run("BattleHudLogic cycles 2-boost battle speed stages cleanly (1.8x -> 3.0x -> 4.5x -> 1.8x)", TestBattleHudSpeedCycle);
+            Run("BattleHudLogic prioritizes debuffs in compact overhead pills and appends remaining rounds to hover tooltips", TestBattleHudBuffFormatting);
+            Run("WorldMapMemoLogic tracks Ludingji, Tiejianmen, Wudao rank, and per-round Hidden Boss claim status", TestWorldMapMemoEvaluation);
+            Run("WorldMapMemoLogic counts actionable items accurately for top-left seal badge", TestWorldMapMemoActionableCount);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -349,6 +353,61 @@ namespace JyxRemasterMod.Tests
             Assert(HiddenBossSkillLogic.ClampBossHp(0, 20000) == 20000, "Zero HP must fall back to default");
             Assert(HiddenBossSkillLogic.ClampBossHp(100, 20000) == HiddenBossSkillLogic.MinBossBaseHp, "Too low HP must clamp to min");
             Assert(HiddenBossSkillLogic.ClampBossHp(999999, 35000) == HiddenBossSkillLogic.MaxBossBaseHp, "Too high HP must clamp to max");
+        }
+
+        private static void TestBattleHudSpeedCycle()
+        {
+            Assert(BattleHudLogic.CycleNextStage(BattleHudLogic.StageNormal) == BattleHudLogic.StageFast1, "Normal -> Fast1");
+            Assert(BattleHudLogic.CycleNextStage(BattleHudLogic.StageFast1) == BattleHudLogic.StageFast2, "Fast1 -> Fast2");
+            Assert(BattleHudLogic.CycleNextStage(BattleHudLogic.StageFast2) == BattleHudLogic.StageNormal, "Fast2 -> Normal");
+
+            Assert(Math.Abs(BattleHudLogic.GetTimeScaleForStage(0, 4.5f) - 1.8f) < 0.001f, "Stage 0 must be 1.8x");
+            Assert(Math.Abs(BattleHudLogic.GetTimeScaleForStage(1, 4.5f) - 3.0f) < 0.001f, "Stage 1 must be 3.0x");
+            Assert(Math.Abs(BattleHudLogic.GetTimeScaleForStage(2, 4.5f) - 4.5f) < 0.001f, "Stage 2 must be 4.5x");
+            Assert(Math.Abs(BattleHudLogic.GetTimeScaleForStage(2, 6.0f) - 6.0f) < 0.001f, "Stage 2 respects 6.0x config");
+            Assert(BattleHudLogic.FormatSpeedLabel(2, 4.5f) == "倍速 4.5x", "Speed label format mismatch");
+        }
+
+        private static void TestBattleHudBuffFormatting()
+        {
+            List<BuffHudSnapshot> list = new List<BuffHudSnapshot>
+            {
+                new BuffHudSnapshot("攻击强化", 3, 2, false),
+                new BuffHudSnapshot("中毒", 4, 3, true),
+                new BuffHudSnapshot("破甲", 2, 2, true),
+                new BuffHudSnapshot("护盾", 3, 1, false)
+            };
+
+            string overhead = BattleHudLogic.FormatOverheadBuffText(list, 3);
+            Assert(overhead.IndexOf("中毒4(3)", StringComparison.Ordinal) < overhead.IndexOf("攻强3(2)", StringComparison.Ordinal),
+                "Debuffs must appear before buffs in overhead text");
+            Assert(overhead.Contains("+1"), "Overflow indicator (+1) must appear when exceeding maxDisplayed");
+
+            string tooltip = BattleHudLogic.FormatTooltipBuffText(list);
+            Assert(tooltip.Contains("攻击强化 3（剩2回）"), "Hover tooltip must include full name and remaining turns");
+            Assert(tooltip.Contains("中毒 4（剩3回）"), "Hover tooltip must include debuff remaining turns");
+            Assert(BattleHudLogic.FormatOverheadBuffText(new List<BuffHudSnapshot>()) == string.Empty, "Empty buff list must render empty");
+        }
+
+        private static void TestWorldMapMemoEvaluation()
+        {
+            HashSet<string> flags = new HashSet<string> { "鹿鼎记_皇宫太后7", "bixuejianShyou_铁剑门3" };
+            MemoEntry[] entries = WorldMapMemoLogic.BuildEntries(2, 10, k => flags.Contains(k), false, false);
+            Assert(entries.Length == 5, "Expected 5 focused World Map memo entries");
+            Assert(entries[0].Title == "鹿鼎记支线" && entries[0].BadgeText == "进行中", "Ludingji late stage mismatch");
+            Assert(entries[1].Title == "碧血剑・铁剑门" && entries[1].BadgeText == "秘籍已得", "Tiejianmen manual stage mismatch");
+            Assert(entries[2].Title == "离线武道大会" && entries[2].BadgeText == "Rank 10", "Wudao Rank 10 mismatch");
+            Assert(entries[3].Title == "墨家・魔君残影" && entries[3].BadgeKind == MemoBadgeKind.Locked, "Mojia must be locked below Rank 1");
+            Assert(entries[4].Title == "黑炎・黑炎使者" && entries[4].BadgeKind == MemoBadgeKind.Actionable, "Heiyan must be actionable on Round 2+");
+        }
+
+        private static void TestWorldMapMemoActionableCount()
+        {
+            MemoEntry[] r2Rank1Unclaimed = WorldMapMemoLogic.BuildEntries(2, 1, _ => false, false, false);
+            Assert(WorldMapMemoLogic.CountActionable(r2Rank1Unclaimed) == 2, "Round 2 + Rank 1 unclaimed must show 2 actionable bosses");
+
+            MemoEntry[] r2Rank1BothClaimed = WorldMapMemoLogic.BuildEntries(2, 1, _ => false, true, true);
+            Assert(WorldMapMemoLogic.CountActionable(r2Rank1BothClaimed) == 0, "Once both bosses claimed at Rank 1, actionable count must be 0");
         }
     }
 }
