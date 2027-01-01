@@ -26,9 +26,6 @@ namespace JyxRemasterMod.Patches
         private static readonly float[] BattleSpeedPresets = { 1.0f, 3.0f, 4.5f, 6.0f };
         private static readonly string[] BattleSpeedLabels = { "1x", "3x", "4.5x", "6x" };
 
-        private static readonly float[] NgPlusExpPresets = { 0.0f, 0.5f, 1.0f };
-        private static readonly string[] NgPlusExpLabels = { "1.0x", "1.5x", "2.0x" };
-
         private static readonly string[] TextScaleLabels = { "标准", "较大", "超大" };
         private static readonly string[] OffOnLabels = { "关", "开" };
 
@@ -44,6 +41,7 @@ namespace JyxRemasterMod.Patches
         private static Text[] _chestTxts;
         private static Image[] _aoyiBgs;
         private static Text[] _aoyiTxts;
+        private static Text _roundInfoText;
 
         [HarmonyPostfix]
         [HarmonyPriority(Priority.High)]
@@ -293,30 +291,43 @@ namespace JyxRemasterMod.Patches
                 out _speedBgs,
                 out _speedTxts);
 
-            // Row 2: NG+ EXP Boost (1.0x / 1.5x / 2.0x)
+            // Row 2: Automatic NG+ EXP Boost (关 / 开; multiplier scales automatically by Round)
             UiControlFactory.CreateSegmentedRow(
                 col.transform,
                 layer,
                 "Row_NgPlusExp",
                 "周回经验",
-                NgPlusExpLabels,
+                OffOnLabels,
                 uiFont,
                 new Vector2(startX, -16f),
                 labelW,
                 pillsW,
                 delegate(int idx)
                 {
-                    float bonus = NgPlusExpPresets[idx];
-                    Plugin.OverrideConfig.EnableNgPlusExpBoost.Value = bonus > 0.01f;
-                    if (bonus > 0.01f)
-                    {
-                        Plugin.OverrideConfig.NgPlusExpBonusPerRound.Value = bonus;
-                    }
+                    Plugin.OverrideConfig.EnableNgPlusExpBoost.Value = (idx == 1);
                     AudioManager.Instance.PlayEffect("音效.装备");
                     SyncAllModRows();
                 },
                 out _expBgs,
                 out _expTxts);
+
+            // Read-only footer note inside MOD column clarifying automatic round scaling
+            GameObject noteObj = new GameObject("RoundBonusNote", typeof(RectTransform), typeof(Text));
+            noteObj.layer = layer;
+            noteObj.transform.SetParent(col.transform, false);
+            RectTransform nrt = noteObj.GetComponent<RectTransform>();
+            nrt.anchorMin = new Vector2(0.5f, 0.5f);
+            nrt.anchorMax = new Vector2(0.5f, 0.5f);
+            nrt.pivot = new Vector2(0f, 0.5f);
+            nrt.anchoredPosition = new Vector2(startX, -158f);
+            nrt.sizeDelta = new Vector2(400f, 28f);
+            _roundInfoText = noteObj.GetComponent<Text>();
+            _roundInfoText.font = uiFont;
+            _roundInfoText.fontSize = 15;
+            _roundInfoText.alignment = TextAnchor.MiddleLeft;
+            _roundInfoText.color = ModTheme.InkTextSecondary;
+            _roundInfoText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _roundInfoText.verticalOverflow = VerticalWrapMode.Overflow;
 
             // Row 3: Chest Sort & Fast Transfer (关 / 开)
             UiControlFactory.CreateSegmentedRow(
@@ -383,13 +394,20 @@ namespace JyxRemasterMod.Patches
             }
             UiControlFactory.SyncSegmentedSelection(_speedBgs, _speedTxts, speedIdx);
 
-            int expIdx = 0;
-            if (Plugin.OverrideConfig.EnableNgPlusExpBoost.Value)
+            UiControlFactory.SyncSegmentedSelection(
+                _expBgs,
+                _expTxts,
+                Plugin.OverrideConfig.EnableNgPlusExpBoost.Value ? 1 : 0);
+
+            if (_roundInfoText != null)
             {
-                float bonus = Plugin.OverrideConfig.NgPlusExpBonusPerRound.Value;
-                expIdx = bonus >= 0.75f ? 2 : 1;
+                int round = RuntimeData.Instance != null ? Math.Max(1, RuntimeData.Instance.Round) : 1;
+                float activeMult = QualityOfLifePatches.GetNgPlusExpMultiplier();
+                float maxMult = Math.Max(1.0f, Plugin.OverrideConfig.NgPlusExpMaxMultiplier.Value);
+                _roundInfoText.text = Plugin.OverrideConfig.EnableNgPlusExpBoost.Value
+                    ? string.Format("当前第{0}周目：自动经验×{1:0.0}（按周目递增，上限×{2:0.0}）", round, activeMult, maxMult)
+                    : string.Format("当前第{0}周目：周回经验加成已关闭（原版×1.0）", round);
             }
-            UiControlFactory.SyncSegmentedSelection(_expBgs, _expTxts, expIdx);
 
             UiControlFactory.SyncSegmentedSelection(
                 _chestBgs,

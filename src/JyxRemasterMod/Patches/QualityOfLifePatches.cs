@@ -175,7 +175,7 @@ namespace JyxRemasterMod.Patches
         }
 
         // [C4] NG+ Character & Skill/Internal-Skill EXP Boost (Round 2+, no double scaling)
-        private static float GetNgPlusExpMultiplier()
+        internal static float GetNgPlusExpMultiplier()
         {
             if (!Plugin.OverrideConfig.EnableNgPlusExpBoost.Value || RuntimeData.Instance == null)
             {
@@ -191,6 +191,41 @@ namespace JyxRemasterMod.Patches
             float perRound = Math.Max(0f, Plugin.OverrideConfig.NgPlusExpBonusPerRound.Value);
             float maxMult = Math.Max(1.0f, Plugin.OverrideConfig.NgPlusExpMaxMultiplier.Value);
             return Math.Min(maxMult, 1.0f + (round - 1) * perRound);
+        }
+
+        // Display current Round and automatic NG+ EXP multiplier on the Character Detail panel
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.Refresh))]
+        private static void RolePanelRoundBonusPostfix(RolePanelUI __instance)
+        {
+            if (__instance == null || RuntimeData.Instance == null)
+            {
+                return;
+            }
+
+            Transform detailTf = __instance.transform.FindChild("TextRoleDetail");
+            if (detailTf == null)
+            {
+                return;
+            }
+
+            Text detailText = detailTf.GetComponent<Text>();
+            if (detailText == null)
+            {
+                return;
+            }
+
+            int round = Math.Max(1, RuntimeData.Instance.Round);
+            float mult = GetNgPlusExpMultiplier();
+            string suffix = Plugin.OverrideConfig.EnableNgPlusExpBoost.Value
+                ? string.Format("\n周目 第{0}周 (经验×{1:0.0})", round, mult)
+                : string.Format("\n周目 第{0}周", round);
+
+            if (!detailText.text.Contains("\n周目 "))
+            {
+                detailText.verticalOverflow = VerticalWrapMode.Overflow;
+                detailText.text += suffix;
+            }
         }
 
         [HarmonyPrefix]
