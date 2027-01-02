@@ -91,6 +91,12 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
+            if (string.Equals(url, "resource", StringComparison.OrdinalIgnoreCase))
+            {
+                InjectHeirloomResource(ref __result);
+                return;
+            }
+
             if (!string.Equals(url, "items", StringComparison.OrdinalIgnoreCase))
             {
                 return;
@@ -116,7 +122,7 @@ namespace JyxRemasterMod.Patches
                 el.SetAttribute("drop", "false");
                 el.SetAttribute("cd", "0");
                 el.SetAttribute("talent", "百战侠名");
-                el.SetAttribute("pic", "物品.玉佩");
+                el.SetAttribute("pic", "物品.百战侠名佩");
                 el.SetAttribute("desc", "百项成就纪念信物。第3周目起生效（持有或装备时）：全队经验与武学修为+50%；新加入同伴等级自动追近主角并额外获赠自由属性点+10。");
 
                 XmlElement t1 = doc.CreateElement("trigger");
@@ -219,6 +225,34 @@ namespace JyxRemasterMod.Patches
         internal static int GetAchievementCount()
         {
             return GlobalData.Nicks != null ? GlobalData.Nicks.Count : 0;
+        }
+
+        private static void InjectHeirloomResource(ref string xml)
+        {
+            try
+            {
+                XmlDocument doc = new XmlDocument();
+                doc.LoadXml(xml);
+                XmlElement root = doc.DocumentElement;
+                if (root == null || root.SelectSingleNode("resource[@key='物品.百战侠名佩']") != null)
+                {
+                    return;
+                }
+
+                XmlElement el = doc.CreateElement("resource");
+                el.SetAttribute("key", "物品.百战侠名佩");
+                el.SetAttribute("value", "Items/T_baizhanxiamingpei");
+                el.SetAttribute("icon", string.Empty);
+                root.AppendChild(el);
+                xml = doc.OuterXml;
+            }
+            catch (Exception ex)
+            {
+                if (Plugin.Log != null)
+                {
+                    Plugin.Log.LogError("[LegacyBonus] Failed to register heirloom resource: " + ex.Message);
+                }
+            }
         }
 
         private static void InjectLegacyGrantStory(ref string xml)

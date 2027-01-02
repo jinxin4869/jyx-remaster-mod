@@ -120,7 +120,7 @@ namespace JyxRemasterMod.Logic
                 "华山剑宗压箱底绝技，一连三剑快逾闪电，可触发【华山剑宗】与【华山一剑】奥义。",
                 "jianfa:75", "shenfa:75", "wuxing:65"),
             new NpcManualSpec(
-                "日月神鞭秘籍", "日月神鞭", false, 10, 6, 16000, "物品.棍谱",
+                "日月神鞭秘籍", "日月神鞭", false, 10, 6, 16000, "物品.奇门谱",
                 "少林三渡镇守金刚伏魔圈所修奇门神鞭，配合易筋经与金刚伏魔圈天赋可触发阵法奥义。",
                 "qimen:80", "dingli:75", "gengu:70"),
             new NpcManualSpec(
