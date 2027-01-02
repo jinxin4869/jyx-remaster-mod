@@ -25,7 +25,8 @@ namespace JyxRemasterMod.Patches
 
         internal static bool HasHeirloomInPlay()
         {
-            if (RuntimeData.Instance == null)
+            if (RuntimeData.Instance == null
+                || !AchievementLegacyBonusLogic.IsHeirloomEffectActive(RuntimeData.Instance.Round))
             {
                 return false;
             }
@@ -106,7 +107,7 @@ namespace JyxRemasterMod.Patches
                 el.SetAttribute("cd", "0");
                 el.SetAttribute("talent", "百战侠名");
                 el.SetAttribute("pic", "物品.玉佩");
-                el.SetAttribute("desc", "百项成就纪念信物。持有或装备时：全队经验与武学修为+50%；新加入同伴等级自动追近主角并额外获赠自由属性点+10。");
+                el.SetAttribute("desc", "百项成就纪念信物。第3周目起生效（持有或装备时）：全队经验与武学修为+50%；新加入同伴等级自动追近主角并额外获赠自由属性点+10。");
 
                 XmlElement t1 = doc.CreateElement("trigger");
                 t1.SetAttribute("name", "attack");
@@ -161,7 +162,8 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
-            if (GetAchievementCount() < 100 && !HasHeirloomInPlay())
+            if (!AchievementLegacyBonusLogic.IsHeirloomEffectActive(rt.Round)
+                || (GetAchievementCount() < 100 && !HasHeirloomInPlay()))
             {
                 return;
             }

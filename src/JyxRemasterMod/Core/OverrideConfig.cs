@@ -95,6 +95,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> FixTianguanMissingAchievements { get; }
         public ConfigEntry<bool> RegisterHiddenTitleAchievements { get; }
         public ConfigEntry<bool> EnableClickableAchievementDetails { get; }
+        public ConfigEntry<bool> EnableBahuangManualEvent { get; }
+        public ConfigEntry<bool> EnableZhenlongHighInternalCanzhang { get; }
 
         public string ModRootPath { get; }
 
@@ -577,6 +579,18 @@ namespace JyxRemasterMod.Core
                 "EnableClickableAchievementDetails",
                 true,
                 "[UI] Upgrade the Achievement panel's 我的成就 tab into a filterable clickable list showing unlock conditions and route hints on click.");
+
+            EnableBahuangManualEvent = config.Bind(
+                "Content",
+                "EnableBahuangManualEvent",
+                true,
+                "[Progression] Add 八荒六合唯我独尊功秘籍 (manual ONLY, zero MaxLevel unlock) via a once-per-round mid-game event at 灵鹫宫.");
+
+            EnableZhenlongHighInternalCanzhang = config.Bind(
+                "Progression",
+                "EnableZhenlongHighInternalCanzhang",
+                true,
+                "[Progression] Unlock hard 8..10 InternalSkill Canzhang drops in 珍珑棋局 starting from Round 11+ (excludes hidden-boss-exclusive internal arts).");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

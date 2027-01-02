@@ -61,6 +61,7 @@ namespace JyxRemasterMod.Tests
             Run("AchievementRegistryCatalog registers 7 vanilla + 2 new-sect hidden titles with unique keys", TestAchievementRegistryCatalog);
             Run("AchievementLegacyBonusLogic Tier 100 grants heirloom 百战侠名佩, training supplies, and companion catch-up", TestTier100HeirloomBonus);
             Run("AchievementHintLogic filters unlocked/missing entries and provides route hints", TestAchievementHintLogic);
+            Run("InternalSkillExpansionLogic gates Zhenlong hard 8..10 internal Canzhang drops at R11+ and excludes hidden bosses", TestInternalSkillExpansionLogic);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -873,6 +874,19 @@ namespace JyxRemasterMod.Tests
             Assert(masterScroll == 3, "Tier 80 (1) + Tier 100 (2) must grant 3 大宗师传承录");
             Assert(AchievementLegacyBonusLogic.ComputeCompanionCatchUpTargetLevel(25, 1) == 23, "Companion catch-up must target heroLevel - 2");
             Assert(AchievementLegacyBonusLogic.ComputeCompanionCatchUpTargetLevel(10, 15) == 15, "Companion catch-up must never downgrade level");
+            Assert(!AchievementLegacyBonusLogic.IsHeirloomEffectActive(2), "Heirloom must stay locked in R1-R2");
+            Assert(AchievementLegacyBonusLogic.IsHeirloomEffectActive(3), "Heirloom must activate from R3+");
+        }
+
+        private static void TestInternalSkillExpansionLogic()
+        {
+            Assert(InternalSkillExpansionLogic.ZhenlongInternalMinRound == 11, "Zhenlong internal Canzhang min round must be 11");
+            Assert(InternalSkillExpansionLogic.IsEligibleZhenlongHighInternalSkill("纯阳无极功", 9.0f), "纯阳无极功 (9) must be eligible");
+            Assert(InternalSkillExpansionLogic.IsEligibleZhenlongHighInternalSkill("葵花宝典", 10.0f), "葵花宝典 (10) must be eligible");
+            Assert(InternalSkillExpansionLogic.IsEligibleZhenlongHighInternalSkill("八荒六合唯我独尊功", 8.0f), "八荒六合 (8) must be eligible");
+            Assert(!InternalSkillExpansionLogic.IsEligibleZhenlongHighInternalSkill("混元功", 7.0f), "Hard 7 must not be in high-tier pool");
+            Assert(!InternalSkillExpansionLogic.IsEligibleZhenlongHighInternalSkill("黑炎心法", 12.0f), "Hidden boss 黑炎心法 must be excluded");
+            Assert(!InternalSkillExpansionLogic.IsEligibleZhenlongHighInternalSkill("墨阳神功", 14.0f), "Hidden boss 墨阳神功 must be excluded");
         }
 
         private static void TestAchievementHintLogic()

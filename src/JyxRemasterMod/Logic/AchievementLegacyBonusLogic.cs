@@ -55,8 +55,14 @@ namespace JyxRemasterMod.Logic
     public static class AchievementLegacyBonusLogic
     {
         public const string HeirloomItemName = "百战侠名佩";
+        public const int HeirloomMinRound = 3;
         public const float HeirloomExpMultiplier = 1.5f;
         public const int CompanionJoinBonusStatPoints = 10;
+
+        public static bool IsHeirloomEffectActive(int currentRound)
+        {
+            return currentRound >= HeirloomMinRound;
+        }
 
         public static int ComputeCompanionCatchUpTargetLevel(int heroLevel, int companionLevel)
         {
