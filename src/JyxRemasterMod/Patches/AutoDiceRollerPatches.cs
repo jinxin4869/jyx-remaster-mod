@@ -32,6 +32,8 @@ namespace JyxRemasterMod.Patches
         private static AutoDiceMatchMode _matchMode = AutoDiceMatchMode.All;
         private static int _attemptPresetIndex = 1; // 5000
         private static AutoDiceSimulationResult _lastResult;
+        private static bool _diceStageEntered;
+        private static bool _hidButtonsForItemMenu;
 
         private static GameObject _modalCanvas;
         private static Text[] _curValueTexts;
@@ -132,6 +134,8 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
+            _diceStageEntered = true;
+            _hidButtonsForItemMenu = false;
             EnsureAutoDicePill(__instance);
             if (_modalCanvas != null && _modalCanvas.activeSelf)
             {
@@ -141,11 +145,43 @@ namespace JyxRemasterMod.Patches
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(RollRoleUI), "Update")]
-        private static void EscapeCloseModalPostfix()
+        private static void EscapeCloseModalPostfix(RollRoleUI __instance)
         {
             if (_modalCanvas != null && _modalCanvas.activeSelf && Input.GetKeyDown(KeyCode.Escape))
             {
                 _modalCanvas.SetActive(false);
+            }
+
+            // Hide dice/confirm/auto-dice buttons while RollRoleUI's ItemMenu overlay is open
+            // so the green checkmark never overlaps "排序：名称" and clicks cannot leak through.
+            if (!_diceStageEntered || __instance == null || __instance.rolePanel == null)
+            {
+                return;
+            }
+
+            GameObject itemMenuObj = __instance.rolePanel.ItemMenuObj;
+            bool menuOpen = itemMenuObj != null && itemMenuObj.activeInHierarchy;
+            if (menuOpen == _hidButtonsForItemMenu)
+            {
+                return;
+            }
+
+            _hidButtonsForItemMenu = menuOpen;
+            if (__instance.RoleResetButtonObj != null)
+            {
+                __instance.RoleResetButtonObj.SetActive(!menuOpen);
+            }
+            if (__instance.RoleConfirmButtonObj != null)
+            {
+                __instance.RoleConfirmButtonObj.SetActive(!menuOpen);
+            }
+            if (__instance.RoleResetButtonObj != null && __instance.RoleResetButtonObj.transform.parent != null)
+            {
+                Transform pill = __instance.RoleResetButtonObj.transform.parent.FindChild(PillObjectName);
+                if (pill != null)
+                {
+                    pill.gameObject.SetActive(!menuOpen);
+                }
             }
         }
 
