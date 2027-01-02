@@ -62,6 +62,7 @@ namespace JyxRemasterMod.Tests
             Run("AchievementLegacyBonusLogic Tier 100 grants heirloom 百战侠名佩, training supplies, and companion catch-up", TestTier100HeirloomBonus);
             Run("AchievementHintLogic filters unlocked/missing entries and provides route hints", TestAchievementHintLogic);
             Run("InternalSkillExpansionLogic gates Zhenlong hard 8..10 internal Canzhang drops at R11+ and excludes hidden bosses", TestInternalSkillExpansionLogic);
+            Run("GuestHeroEventsLogic validates portrait mappings and Wudang Taiji quiz answers", TestGuestHeroEventsLogic);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -887,6 +888,15 @@ namespace JyxRemasterMod.Tests
             Assert(!InternalSkillExpansionLogic.IsEligibleZhenlongHighInternalSkill("混元功", 7.0f), "Hard 7 must not be in high-tier pool");
             Assert(!InternalSkillExpansionLogic.IsEligibleZhenlongHighInternalSkill("黑炎心法", 12.0f), "Hidden boss 黑炎心法 must be excluded");
             Assert(!InternalSkillExpansionLogic.IsEligibleZhenlongHighInternalSkill("墨阳神功", 14.0f), "Hidden boss 墨阳神功 must be excluded");
+        }
+
+        private static void TestGuestHeroEventsLogic()
+        {
+            Assert(GuestHeroEventsLogic.PortraitResources.Length == 5, "Must register 5 guest portrait resource mappings");
+            Assert(GuestHeroEventsLogic.IsCorrectWudangQuizAnswer(0, 1), "Q0 correct answer is 1");
+            Assert(GuestHeroEventsLogic.IsCorrectWudangQuizAnswer(1, 0), "Q1 correct answer is 0");
+            Assert(GuestHeroEventsLogic.IsCorrectWudangQuizAnswer(2, 2), "Q2 correct answer is 2");
+            Assert(!GuestHeroEventsLogic.IsCorrectWudangQuizAnswer(0, 0), "Q0 wrong answer must return false");
         }
 
         private static void TestAchievementHintLogic()

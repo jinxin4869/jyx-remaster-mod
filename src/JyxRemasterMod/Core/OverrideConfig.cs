@@ -97,6 +97,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableClickableAchievementDetails { get; }
         public ConfigEntry<bool> EnableBahuangManualEvent { get; }
         public ConfigEntry<bool> EnableZhenlongHighInternalCanzhang { get; }
+        public ConfigEntry<bool> EnableGuestHeroAndBreakthroughEvents { get; }
 
         public string ModRootPath { get; }
 
@@ -591,6 +592,12 @@ namespace JyxRemasterMod.Core
                 "EnableZhenlongHighInternalCanzhang",
                 true,
                 "[Progression] Unlock hard 8..10 InternalSkill Canzhang drops in 珍珑棋局 starting from Round 11+ (excludes hidden-boss-exclusive internal arts).");
+
+            EnableGuestHeroAndBreakthroughEvents = config.Bind(
+                "Content",
+                "EnableGuestHeroAndBreakthroughEvents",
+                true,
+                "[Content] Add 宇文逸 (纯阳无极问答/武当大比/招募/宗师战), 黑木崖 葵花参悟 3-battle gauntlet, and 东方未明 (杭州 正/邪/宗师战) events.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }
