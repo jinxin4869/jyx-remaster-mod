@@ -55,15 +55,41 @@ namespace JyxRemasterMod.Patches
             if (w <= 1f) w = 360f;
             if (h <= 1f) h = 180f;
 
-            // Expand dark background height when item description is taller than the default box
+            // Solid opaque black background + thin gold frame (Plan A) so nothing behind bleeds through
+            Image bgImg = __instance.GetComponent<Image>();
+            if (bgImg != null)
+            {
+                bgImg.color = new Color(0.071f, 0.063f, 0.055f, 1.0f);
+            }
+            Outline outline = __instance.GetComponent<Outline>();
+            if (outline == null)
+            {
+                outline = __instance.gameObject.AddComponent<Outline>();
+            }
+            outline.effectColor = new Color(0.737f, 0.596f, 0.361f, 1.0f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            // Expand black background height & anchor Text cleanly inside so no line overflows top/bottom
             Transform textTr = __instance.transform.FindChild("Text");
             if (textTr != null)
             {
                 Text txt = textTr.GetComponent<Text>();
+                RectTransform txtRt = textTr.GetComponent<RectTransform>();
                 if (txt != null)
                 {
+                    if (txtRt != null)
+                    {
+                        txtRt.anchorMin = Vector2.zero;
+                        txtRt.anchorMax = Vector2.one;
+                        txtRt.offsetMin = new Vector2(14f, 14f);
+                        txtRt.offsetMax = new Vector2(-14f, -14f);
+                    }
+                    txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    txt.verticalOverflow = VerticalWrapMode.Overflow;
+                    txt.alignment = TextAnchor.UpperLeft;
+
                     float maxH = Mathf.Max(220f, parentRect.height - (EdgePadding * 2f));
-                    float prefH = txt.preferredHeight + 28f;
+                    float prefH = txt.preferredHeight + 32f;
                     float targetH = Mathf.Clamp(prefH, 120f, maxH);
                     if (Mathf.Abs(targetH - h) > 2f)
                     {
