@@ -349,14 +349,14 @@ namespace JyxRemasterMod.Patches
         [HarmonyPostfix]
         [HarmonyPatch(typeof(AttackLogic), nameof(AttackLogic.GetAttackResult))]
         private static void AttackResultTalentTypoPostfix(
-            BattleSprite source,
-            BattleSprite target,
+            BattleSprite sourceSprite,
+            BattleSprite targetSprite,
             SkillBox skill,
             ref AttackResult __result)
         {
             if (!Plugin.OverrideConfig.FixTalentSkillNameMismatches.Value
-                || source == null
-                || source.Role == null
+                || sourceSprite == null
+                || sourceSprite.Role == null
                 || skill == null
                 || __result == null
                 || __result.Hp <= 0)
@@ -365,7 +365,7 @@ namespace JyxRemasterMod.Patches
             }
 
             TalentDamageBonusRule[] rules = TalentSkillMatcher.GetMissingBonusRules(
-                talentName => source.Role.HasTalent(talentName),
+                talentName => sourceSprite.Role.HasTalent(talentName),
                 skill.Name);
 
             for (int i = 0; i < rules.Length; i++)
@@ -374,7 +374,7 @@ namespace JyxRemasterMod.Patches
                 if (rule.CastLines != null && rule.CastLines.Length > 0)
                 {
                     string line = rule.CastLines[Tools.GetRandomInt(0, rule.CastLines.Length) % rule.CastLines.Length];
-                    __result.AddCastInfo(source, line, rule.CastDisplayChance);
+                    __result.AddCastInfo(sourceSprite, line, rule.CastDisplayChance);
                 }
 
                 __result.Hp = (int)((double)__result.Hp * Tools.GetRandom(rule.MinMultiplier, rule.MaxMultiplier));
@@ -383,7 +383,7 @@ namespace JyxRemasterMod.Patches
                 {
                     AttackLogicLogMethod.Invoke(
                         null,
-                        new object[] { source.Role.Name + "天赋【" + rule.TalentName + "】发动，增加攻击力" });
+                        new object[] { sourceSprite.Role.Name + "天赋【" + rule.TalentName + "】发动，增加攻击力" });
                 }
             }
         }

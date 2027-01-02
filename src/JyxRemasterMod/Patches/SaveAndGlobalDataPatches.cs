@@ -329,18 +329,18 @@ namespace JyxRemasterMod.Patches
         // v1.0.0.5 MapUI.cs fix: refresh BigMap Image via Resource.GetImage(map.Pic)
         [HarmonyPostfix]
         [HarmonyPatch(typeof(MapUI), nameof(MapUI.LoadMap), new[] { typeof(string) })]
-        private static void MapUiBigMapSpriteRefreshPostfix(MapUI __instance, string mapKey)
+        private static void MapUiBigMapSpriteRefreshPostfix(MapUI __instance, string mapName)
         {
             if (__instance == null
                 || !Plugin.OverrideConfig.EnableV1005BugFixes.Value
-                || string.IsNullOrEmpty(mapKey)
+                || string.IsNullOrEmpty(mapName)
                 || __instance.BigMap == null
                 || !__instance.BigMap.activeSelf)
             {
                 return;
             }
 
-            Map map = ResourceManager.Get<Map>(mapKey);
+            Map map = ResourceManager.Get<Map>(mapName);
             if (map == null || string.IsNullOrEmpty(map.Pic))
             {
                 return;
