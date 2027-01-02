@@ -586,7 +586,7 @@ namespace JyxRemasterMod.Patches
             List<KeyValuePair<ItemInstance, int>> list = new List<KeyValuePair<ItemInstance, int>>();
             foreach (KeyValuePair<ItemInstance, int> kv in items)
             {
-                if (kv.Key == null || kv.Value <= 0)
+                if (kv.Key == null || kv.Value == 0)
                 {
                     continue;
                 }

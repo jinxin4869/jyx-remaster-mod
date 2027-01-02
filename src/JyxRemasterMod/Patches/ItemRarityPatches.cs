@@ -88,7 +88,7 @@ namespace JyxRemasterMod.Patches
 
         // 2. Detail Panel: Xuan-paper mineral-pigment title hue, "+N" suffix, "词条 X/6", and corner seal stamp
         [HarmonyPostfix]
-        [HarmonyPatch(typeof(ItemSkillDetailPanelUI), nameof(ItemSkillDetailPanelUI.Show), new[] { typeof(ItemInstance), typeof(ItemDetailMode), typeof(CommonSettings.VoidCallBack), typeof(CommonSettings.VoidCallBack), typeof(List<Role>) })]
+        [HarmonyPatch(typeof(ItemSkillDetailPanelUI), nameof(ItemSkillDetailPanelUI.Show), new[] { typeof(ItemInstance), typeof(ItemDetailMode), typeof(CommonSettings.VoidCallBack), typeof(CommonSettings.VoidCallBack), typeof(CommonSettings.VoidCallBack) })]
         private static void ItemDetailRarityDisplayPostfix(ItemSkillDetailPanelUI __instance, ItemInstance item)
         {
             if (__instance == null
