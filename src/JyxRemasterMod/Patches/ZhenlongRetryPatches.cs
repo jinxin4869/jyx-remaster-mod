@@ -46,7 +46,7 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
-            // Find the existing "确定" button inside battleResultObj so we align cleanly to its left
+            // Find the existing "确定" button inside battleResultObj so we can clone its exact frame & style
             Button confirmBtn = null;
             Button[] buttons = __instance.battleResultObj.GetComponentsInChildren<Button>(true);
             for (int i = 0; i < buttons.Length; i++)
@@ -56,6 +56,12 @@ namespace JyxRemasterMod.Patches
                     confirmBtn = buttons[i];
                     break;
                 }
+            }
+
+            if (confirmBtn != null)
+            {
+                CreateStyledCloneButton(__instance.battleResultObj.transform, confirmBtn);
+                return;
             }
 
             Font uiFont = null;
@@ -73,24 +79,11 @@ namespace JyxRemasterMod.Patches
             GameObject go = new GameObject(RetryButtonName);
             RectTransform rt = go.AddComponent<RectTransform>();
             rt.SetParent(__instance.battleResultObj.transform, false);
-
-            if (confirmBtn != null)
-            {
-                RectTransform crt = confirmBtn.GetComponent<RectTransform>();
-                rt.anchorMin = crt.anchorMin;
-                rt.anchorMax = crt.anchorMax;
-                rt.pivot = crt.pivot;
-                rt.sizeDelta = new Vector2(228f, crt.sizeDelta.y > 10f ? crt.sizeDelta.y : 64f);
-                rt.anchoredPosition = new Vector2(crt.anchoredPosition.x - (crt.sizeDelta.x * 0.5f + rt.sizeDelta.x * 0.5f + 24f), crt.anchoredPosition.y);
-            }
-            else
-            {
-                rt.anchorMin = new Vector2(1f, 0f);
-                rt.anchorMax = new Vector2(1f, 0f);
-                rt.pivot = new Vector2(1f, 0f);
-                rt.sizeDelta = new Vector2(228f, 64f);
-                rt.anchoredPosition = new Vector2(-280f, 36f);
-            }
+            rt.anchorMin = new Vector2(1f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.sizeDelta = new Vector2(260f, 68f);
+            rt.anchoredPosition = new Vector2(-320f, 36f);
 
             Image outerImg = go.AddComponent<Image>();
             outerImg.sprite = ModTheme.GetSolidSprite();
@@ -116,7 +109,7 @@ namespace JyxRemasterMod.Patches
             lblRt.offsetMax = new Vector2(-8f, -4f);
             Text lbl = lblGo.AddComponent<Text>();
             lbl.font = uiFont;
-            lbl.fontSize = 20;
+            lbl.fontSize = 22;
             lbl.fontStyle = FontStyle.Bold;
             lbl.color = ModTheme.IvoryText;
             lbl.alignment = TextAnchor.MiddleCenter;
@@ -124,13 +117,87 @@ namespace JyxRemasterMod.Patches
 
             Button btn = go.AddComponent<Button>();
             btn.targetGraphic = outerImg;
-            btn.onClick.AddListener(delegate
+            btn.onClick.AddListener(OnRetryClicked);
+        }
+
+        private static void CreateStyledCloneButton(Transform parent, Button confirmBtn)
+        {
+            GameObject clone = UnityEngine.Object.Instantiate(confirmBtn.gameObject) as GameObject;
+            if (clone == null) return;
+
+            clone.name = RetryButtonName;
+            clone.SetActive(true);
+
+            RectTransform crt = confirmBtn.GetComponent<RectTransform>();
+            RectTransform rt = clone.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = crt.anchorMin;
+            rt.anchorMax = crt.anchorMax;
+            rt.pivot = crt.pivot;
+            rt.localRotation = crt.localRotation;
+            rt.localScale = crt.localScale;
+            rt.sizeDelta = crt.sizeDelta;
+
+            const float gap = 24f;
+            float confirmLeft = crt.anchoredPosition.x - (crt.sizeDelta.x * crt.pivot.x);
+            float myX = confirmLeft - gap - (rt.sizeDelta.x * (1f - rt.pivot.x));
+            rt.anchoredPosition = new Vector2(myX, crt.anchoredPosition.y);
+
+            // Slightly darken/desaturate the lacquer plate so Retry is distinguishable as secondary
+            // while keeping the exact same ornate gold frame and corner flourishes as "确定".
+            Color secondaryTint = new Color(0.66f, 0.66f, 0.62f, 1f);
+            Button btn = clone.GetComponent<Button>();
+            if (btn != null)
             {
-                if (RuntimeData.Instance != null && RuntimeData.Instance.gameEngine != null)
+                if (btn.transition == Selectable.Transition.ColorTint)
                 {
-                    RuntimeData.Instance.gameEngine.SwitchGameScene("zhenlongqiju", string.Empty);
+                    ColorBlock cb = btn.colors;
+                    cb.normalColor = secondaryTint;
+                    cb.highlightedColor = new Color(0.80f, 0.80f, 0.74f, 1f);
+                    cb.pressedColor = new Color(0.50f, 0.50f, 0.46f, 1f);
+                    btn.colors = cb;
                 }
-            });
+                if (btn.targetGraphic != null)
+                {
+                    btn.targetGraphic.color = secondaryTint;
+                }
+                btn.onClick = new Button.ButtonClickedEvent();
+                btn.onClick.AddListener(OnRetryClicked);
+            }
+            else
+            {
+                Image img = clone.GetComponent<Image>();
+                if (img != null) img.color = secondaryTint;
+            }
+
+            Text[] lbls = clone.GetComponentsInChildren<Text>(true);
+            Text lbl = (lbls != null && lbls.Length > 0) ? lbls[0] : null;
+            if (lbl != null)
+            {
+                lbl.text = "重打本层（保留残章）";
+                lbl.alignment = TextAnchor.MiddleCenter;
+                lbl.resizeTextForBestFit = true;
+                lbl.resizeTextMinSize = 14;
+                lbl.resizeTextMaxSize = 26;
+                lbl.fontSize = 24;
+                lbl.horizontalOverflow = HorizontalWrapMode.Wrap;
+                lbl.verticalOverflow = VerticalWrapMode.Overflow;
+
+                RectTransform lrt = lbl.GetComponent<RectTransform>();
+                if (lrt != null && lrt.anchorMin.x <= 0.01f && lrt.anchorMax.x >= 0.99f)
+                {
+                    lrt.offsetMin = new Vector2(20f, lrt.offsetMin.y);
+                    lrt.offsetMax = new Vector2(-20f, lrt.offsetMax.y);
+                }
+            }
+        }
+
+        private static void OnRetryClicked()
+        {
+            if (RuntimeData.Instance != null && RuntimeData.Instance.gameEngine != null)
+            {
+                RuntimeData.Instance.gameEngine.SwitchGameScene("zhenlongqiju", string.Empty);
+            }
         }
     }
 }
