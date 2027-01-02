@@ -146,6 +146,7 @@ namespace JyxRemasterMod.Patches
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.lineSpacing = 1.18f;
+            t.supportRichText = true;
             t.text = value ?? string.Empty;
             return t;
         }
@@ -321,7 +322,7 @@ namespace JyxRemasterMod.Patches
             scrimBtn.targetGraphic = scrimImg;
             scrimBtn.onClick.AddListener(CloseDodgeBriefing);
 
-            RectTransform modal = CreateRect("DodgeBriefingCard", _dodgeModalCanvas.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 540f));
+            RectTransform modal = CreateRect("DodgeBriefingCard", _dodgeModalCanvas.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(940f, 566f));
             AddBorderedPanel(modal, ModTheme.XuanPaper, ModTheme.BronzeOuter, ModTheme.GoldInner);
 
             RectTransform titleRt = CreateRect("Title", modal, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(-56f, 34f));
@@ -335,7 +336,7 @@ namespace JyxRemasterMod.Patches
 
             // Explicit generous row heights so 14-16s (10 manuals) never overlaps neighbors
             HashSet<string> acquired = TongfuMinigameLogic.ParseAcquiredUniqueItems(GetCurrentTfkz());
-            float[] rowHeights = { 34f, 46f, 84f, 42f, 42f, 42f };
+            float[] rowHeights = { 34f, 50f, 96f, 44f, 44f, 44f };
             float curY = -100f;
             for (int i = 0; i < TongfuMinigameLogic.DodgeTiers.Length; i++)
             {

@@ -150,8 +150,7 @@ namespace JyxRemasterMod.Logic
             if (tier == null || tier.Items.Length == 0) return string.Empty;
 
             List<string> unownedUniques = new List<string>();
-            int ownedUniqueCount = 0;
-            int totalUniqueCount = 0;
+            List<string> ownedUniques = new List<string>();
             List<string> consumables = new List<string>();
 
             for (int i = 0; i < tier.Items.Length; i++)
@@ -159,10 +158,9 @@ namespace JyxRemasterMod.Logic
                 string name = tier.Items[i];
                 if (DodgeUniqueItems.Contains(name))
                 {
-                    totalUniqueCount++;
                     if (acquired != null && acquired.Contains(name))
                     {
-                        ownedUniqueCount++;
+                        ownedUniques.Add(string.Format("{0}(已得)", name));
                     }
                     else
                     {
@@ -176,18 +174,14 @@ namespace JyxRemasterMod.Logic
             }
 
             List<string> parts = new List<string>();
-            if (totalUniqueCount > 0)
+            if (unownedUniques.Count > 0)
             {
-                if (unownedUniques.Count > 0)
-                {
-                    parts.Add("未得限定：" + string.Join("、", unownedUniques.ToArray()));
-                }
-                else
-                {
-                    parts.Add(string.Format("限定已全({0}/{1})", ownedUniqueCount, totalUniqueCount));
-                }
+                parts.Add("未得限定：" + string.Join("、", unownedUniques.ToArray()));
             }
-
+            if (ownedUniques.Count > 0)
+            {
+                parts.Add("已得限定：<color=#7A6D5C>" + string.Join("、", ownedUniques.ToArray()) + "</color>");
+            }
             if (consumables.Count > 0)
             {
                 parts.Add("常驻：" + string.Join("、", consumables.ToArray()));
