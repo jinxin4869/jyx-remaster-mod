@@ -884,18 +884,36 @@ namespace JyxRemasterMod.Patches
             barRt.pivot = new Vector2(0f, 1f);
             barRt.sizeDelta = new Vector2(900f, SubFilterBarHeight);
 
+            float barX = -482f;
+            float barY = 176f;
+
             Transform bgTf = menu.transform.FindChild("_bg");
             RectTransform bgRt = bgTf as RectTransform;
-            if (bgRt != null && bgRt.sizeDelta.x > 200f && bgRt.sizeDelta.y > 150f)
+            if (bgRt != null && bgRt.sizeDelta.x > 200f)
             {
                 float leftEdge = bgRt.anchoredPosition.x - bgRt.sizeDelta.x * 0.5f;
-                float topEdge = bgRt.anchoredPosition.y + bgRt.sizeDelta.y * 0.5f;
-                barRt.anchoredPosition = new Vector2(leftEdge + 158f, topEdge - 88f);
+                barX = leftEdge + 158f;
             }
-            else
+
+            // Anchor Y directly below TitleText's actual bottom edge so it NEVER overlaps the title
+            RectTransform menuRt = menu.GetComponent<RectTransform>();
+            Transform titleTf = menu.transform.FindChild("TitleText");
+            RectTransform titleRt = titleTf as RectTransform;
+            if (menuRt != null && titleRt != null)
             {
-                barRt.anchoredPosition = new Vector2(-482f, 218f);
+                Vector3[] corners = new Vector3[4];
+                titleRt.GetWorldCorners(corners);
+                // corners[0] is bottom-left in world space
+                Vector3 localBottom = menuRt.InverseTransformPoint(corners[0]);
+                barY = localBottom.y - 10f;
             }
+            else if (bgRt != null && bgRt.sizeDelta.y > 150f)
+            {
+                float topEdge = bgRt.anchoredPosition.y + bgRt.sizeDelta.y * 0.5f;
+                barY = topEdge - 110f;
+            }
+
+            barRt.anchoredPosition = new Vector2(barX, barY);
 
             Text sample = menu.GetComponentInChildren<Text>();
             Font font = sample != null && sample.font != null ? sample.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
