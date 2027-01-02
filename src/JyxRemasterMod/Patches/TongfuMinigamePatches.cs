@@ -291,14 +291,30 @@ namespace JyxRemasterMod.Patches
             float desiredLocalScale = (targetWorldSize / unscaledMax) / parentScale;
             instance.zhu.transform.localScale = new Vector3(desiredLocalScale, desiredLocalScale, 1f);
 
+            BoxCollider2D box = instance.zhu.GetComponent<BoxCollider2D>();
+            CircleCollider2D circle = instance.zhu.GetComponent<CircleCollider2D>();
+            // Keep collider strictly matched to the normalized visual portrait (fair 72% hitbox)
+            if (box != null)
+            {
+                box.size = new Vector2(spriteSize.x * 0.72f, spriteSize.y * 0.72f);
+                box.offset = Vector2.zero;
+            }
+            else if (circle != null)
+            {
+                circle.radius = unscaledMax * 0.36f;
+                circle.offset = Vector2.zero;
+            }
+
             if (Plugin.Log != null)
             {
                 Plugin.Log.LogInfo(string.Format(
-                    "[TongfuDodge] Normalized zhu sprite='{0}' raw={1:0.00} target={2:0.00} localScale={3:0.000}",
+                    "[TongfuDodge] Normalized zhu sprite='{0}' raw={1:0.00} target={2:0.00} localScale={3:0.000} box={4} circle={5}",
                     instance.zhu.sprite.name,
                     unscaledMax,
                     targetWorldSize,
-                    desiredLocalScale));
+                    desiredLocalScale,
+                    box != null ? box.size.ToString() : "none",
+                    circle != null ? circle.radius.ToString("0.00") : "none"));
             }
         }
 
@@ -312,11 +328,14 @@ namespace JyxRemasterMod.Patches
                 CloseDodgeBriefing();
                 return false;
             }
-            _dodgeStarted = true;
-            _dodgeFinished = false;
-            if (DodgeStartTimeField != null)
+            // Only initialize startTime on the actual start click (never reset timer on mid-game clicks!)
+            if (!_dodgeStarted && !_dodgeFinished)
             {
-                DodgeStartTimeField.SetValue(null, Time.time);
+                _dodgeStarted = true;
+                if (DodgeStartTimeField != null)
+                {
+                    DodgeStartTimeField.SetValue(null, Time.time);
+                }
             }
             return true;
         }
