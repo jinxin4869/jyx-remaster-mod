@@ -17,6 +17,20 @@ namespace JyxRemasterMod.Patches
     [HarmonyPatch]
     internal static class MapLocationSizePatches
     {
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MapLocationUI), nameof(MapLocationUI.Bind))]
+        private static void EnableMapThumbnailsPrefix()
+        {
+            ResourcePatches.UseMapThumbnails = true;
+        }
+
+        [HarmonyFinalizer]
+        [HarmonyPatch(typeof(MapLocationUI), nameof(MapLocationUI.Bind))]
+        private static void DisableMapThumbnailsFinalizer()
+        {
+            ResourcePatches.UseMapThumbnails = false;
+        }
+
         [HarmonyPostfix]
         [HarmonyPatch(typeof(MapLocationUI), nameof(MapLocationUI.Bind))]
         private static void NormalizeCityNativeSizePostfix(MapLocationUI __instance, MapLocation location)
