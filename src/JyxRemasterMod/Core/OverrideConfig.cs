@@ -93,6 +93,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableDifficultyYuanbaoScaling { get; }
         public ConfigEntry<bool> EnableZhenlongDifficultyYuanbaoBonus { get; }
         public ConfigEntry<bool> FixTianguanMissingAchievements { get; }
+        public ConfigEntry<bool> RegisterHiddenTitleAchievements { get; }
 
         public string ModRootPath { get; }
 
@@ -563,6 +564,12 @@ namespace JyxRemasterMod.Core
                 "FixTianguanMissingAchievements",
                 true,
                 "[BugFix] Award the 4 vanilla Tianguan clear achievements (决战光明顶 / 林平之复仇 / 血战少林 / 越女传奇) whose <nick> tags were omitted in towers.xml.");
+
+            RegisterHiddenTitleAchievements = config.Bind(
+                "BugFixes",
+                "RegisterHiddenTitleAchievements",
+                true,
+                "[BugFix] Register 9 titles granted by story NICK actions but missing from resource.xml (7 vanilla + 2 new-sect graduate titles) so they show on the Achievement panel and count toward completion.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

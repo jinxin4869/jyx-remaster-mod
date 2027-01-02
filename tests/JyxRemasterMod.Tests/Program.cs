@@ -58,6 +58,7 @@ namespace JyxRemasterMod.Tests
             Run("AchievementLegacyBonusLogic applies catch-up EXP below maxRound, stops at frontier, and adds round supplies", TestCatchUpAndRoundMilestones);
             Run("YuanbaoDropLogic scales normal battle rate/quantity and Zhenlongqiju bonus by difficulty & Round", TestYuanbaoDropScaling);
             Run("TianguanRewardLogic maps the 4 missing vanilla Tianguan tower keys to exact achievement nicks", TestTianguanMissingAchievementMapping);
+            Run("AchievementRegistryCatalog registers 7 vanilla + 2 new-sect hidden titles with unique keys", TestAchievementRegistryCatalog);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -834,6 +835,21 @@ namespace JyxRemasterMod.Tests
             Assert(TianguanRewardLogic.GetClearAchievementNick("血战少室山") == "血战少林", "Shaoshi Mountain nick mismatch");
             Assert(TianguanRewardLogic.GetClearAchievementNick("越女剑") == "越女传奇", "Yuenvjian nick mismatch");
             Assert(TianguanRewardLogic.GetClearAchievementNick("江湖异人") == null, "Unmapped tower must return null");
+        }
+
+        private static void TestAchievementRegistryCatalog()
+        {
+            Assert(AchievementRegistryCatalog.HiddenTitles.Length == 9, "Must define 9 hidden titles");
+            Assert(AchievementRegistryCatalog.CountRegistered(true) == 9, "All 9 registered when new sects enabled");
+            Assert(AchievementRegistryCatalog.CountRegistered(false) == 7, "Only 7 vanilla registered when new sects disabled");
+            HashSet<string> keys = new HashSet<string>();
+            for (int i = 0; i < AchievementRegistryCatalog.HiddenTitles.Length; i++)
+            {
+                AchievementEntry e = AchievementRegistryCatalog.HiddenTitles[i];
+                Assert(keys.Add(e.ResourceKey), "Duplicate key: " + e.ResourceKey);
+                Assert(e.ResourceKey.StartsWith("nick.") && !string.IsNullOrEmpty(e.Description), "Entry must have nick. key and description");
+            }
+            Assert(AchievementRegistryCatalog.IsHiddenTitle("金刚伏魔圈") && !AchievementRegistryCatalog.IsHiddenTitle("独孤求败"), "IsHiddenTitle mismatch");
         }
     }
 }
