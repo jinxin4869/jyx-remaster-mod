@@ -1,4 +1,5 @@
 using System;
+using System.Xml;
 using HarmonyLib;
 using JyGame;
 using JyxRemasterMod.UI;
@@ -8,16 +9,73 @@ using UnityEngine.UI;
 namespace JyxRemasterMod.Patches
 {
     /// <summary>
-    /// v0.9.48 Zhenlongqiju (擂鼓山) Retry-Same-Floor Button directly on BattleResultPanel:
-    /// - Shows a World A button "重打本层（保留残章）" right next to "确定" after winning a Zhenlongqiju battle.
-    /// - Clicking it re-enters the exact same floor immediately without calling GlobalData.ZhenlongqijuLevel++
-    ///   (bonusLogic.Run() has already saved Canzhang max-level boosts into GlobalData).
-    /// - Clicking "确定" continues normal progression to the next floor.
+    /// v0.9.48/v0.9.53 Zhenlongqiju (擂鼓山) Retry-Same-Floor Button directly on BattleResultPanel
+    /// + updated Wu Yazi dialogue/hint explaining the retry option without needing to restart the game.
     /// </summary>
     [HarmonyPatch]
     internal static class ZhenlongRetryPatches
     {
         private const string RetryButtonName = "JyxMod_ZhenlongRetryBtn";
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(AssetBundleManager), nameof(AssetBundleManager.GetXml))]
+        private static void PatchZhenlongDialogueXmlPostfix(string url, ref string __result)
+        {
+            if (string.IsNullOrEmpty(__result)
+                || !string.Equals(url, "storys", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            try
+            {
+                XmlDocument doc = new XmlDocument();
+                doc.LoadXml(__result);
+                bool changed = false;
+
+                XmlNode introStory = doc.SelectSingleNode("//story[@name='珍珑棋局_intro']");
+                if (introStory != null)
+                {
+                    XmlNode suggestNode = introStory.SelectSingleNode("action[@type='SUGGEST']");
+                    if (suggestNode != null && suggestNode.Attributes != null && suggestNode.Attributes["value"] != null)
+                    {
+                        suggestNode.Attributes["value"].Value =
+                            "解锁珍珑棋局，你可以挑战BOSS关卡。通关记录全存档、全周目共享；胜利后可点选【重打本层（保留残章）】，直接保留已得残章并重刷当前层。";
+                        changed = true;
+
+                        XmlElement tipDialog = doc.CreateElement("action");
+                        tipDialog.SetAttribute("type", "DIALOG");
+                        tipDialog.SetAttribute("value",
+                            "无崖子#对了，若你战胜某一层却对所得战利品意犹未尽，结算时可直接点选[[red:重打本层（保留残章）]]——已得残章照常保留，棋局层数也不会推进，省去你反复重开之苦！");
+                        introStory.InsertBefore(tipDialog, suggestNode);
+                    }
+                }
+
+                XmlNode askStory = doc.SelectSingleNode("//story[@name='珍珑棋局_ask']");
+                if (askStory != null)
+                {
+                    XmlNode levelNode = askStory.SelectSingleNode("action[@type='DIALOG']");
+                    if (levelNode != null && levelNode.Attributes != null && levelNode.Attributes["value"] != null)
+                    {
+                        levelNode.Attributes["value"].Value =
+                            "无崖子#你当前挑战到第$ZHENLONG_LEVEL$关。胜利后点【确定】推进下一层，点【重打本层（保留残章）】可保留残章重刷本层。";
+                        changed = true;
+                    }
+                }
+
+                if (changed)
+                {
+                    __result = doc.OuterXml;
+                }
+            }
+            catch (Exception ex)
+            {
+                if (Plugin.Log != null)
+                {
+                    Plugin.Log.LogWarning("[Zhenlong] Failed to patch dialogue XML: " + ex.Message);
+                }
+            }
+        }
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(BattleField), nameof(BattleField.ShowBattleResult))]
