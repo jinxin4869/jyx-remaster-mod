@@ -60,6 +60,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<int> MojunShadowBaseHp { get; }
         public ConfigEntry<int> HeiyanBossBaseHp { get; }
         public ConfigEntry<bool> EnableSaberExpansion { get; }
+        public ConfigEntry<bool> EnableNewSaberSects { get; }
         public ConfigEntry<bool> EnableUnderperformerSkillRebalance { get; }
 
         // Quality of Life / v1.0.0.6 parity (default ON)
@@ -494,6 +495,12 @@ namespace JyxRemasterMod.Core
                 "EnableSaberExpansion",
                 true,
                 "[Saber] Add 4 new Saber martial arts (五虎断门刀/玄火刀法/圆月天刀/霹雳霸刀), 1 Saber internal art (玄阳离火功), 5 new equipment items, dedicated 冷月宝刀 icon, and dispersed acquisition routes.");
+
+            EnableNewSaberSects = config.Bind(
+                "Content",
+                "EnableNewSaberSects",
+                true,
+                "[Sects] Add 玄火教 (Yang Saber) and 六扇门 (Yin Saber) as full playable sects in menpai.xml with exclusive graduate titles/talents and 3v3 non-sect raid (踢馆) encounters.");
 
             EnableUnderperformerSkillRebalance = config.Bind(
                 "BugFixes.Balance",

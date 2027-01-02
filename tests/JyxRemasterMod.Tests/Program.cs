@@ -44,6 +44,10 @@ namespace JyxRemasterMod.Tests
             Run("SaberExpansionCatalog defines 4 new Aoyis including 鸳鸯刀法's 绝学.仁者无敌", TestSaberAoyisAndRebalance);
             Run("SaberExpansionCatalog gates Daohuang trial at Rank 10 (VIP2+) and matches Tianguan saber towers", TestSaberAcquisitionGates);
             Run("SaberExpansionCatalog covers all 7 audited underperformer vanilla skills cleanly", TestUnderperformerRebalanceCatalog);
+            Run("NewSectExpansionCatalog defines 玄火教 and 六扇门 with distinct non-overlapping world map coordinates", TestNewSectsCatalogAndCoords);
+            Run("NewSectExpansionCatalog assigns distinct graduate-exclusive talents for 玄火教 and 六扇门", TestNewSectsExclusiveTalents);
+            Run("NewSectExpansionCatalog defines 6 custom NPC roles with valid skills and internal arts", TestNewSectsRolesIntegrity);
+            Run("NewSectExpansionCatalog provides safe vanilla high-res fallbacks for all 4 custom NPC heads", TestNewSectsHeadFallbacks);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -542,6 +546,51 @@ namespace JyxRemasterMod.Tests
             }
             Assert(foundRanmuUnique, "燃木刀法 rebalance must attach 燃木刀法.炽炎焚空 unique skill");
             Assert(foundTianshan, "天山剑法 rebalance must lift 白莲 poweradd to 2");
+        }
+
+        private static void TestNewSectsCatalogAndCoords()
+        {
+            Assert(NewSectExpansionCatalog.NewSects.Length == 2, "Expected 2 new playable sects (玄火教 & 六扇门)");
+            Assert(NewSectExpansionCatalog.IsCustomSectName("玄火教"), "玄火教 must be recognized as custom sect");
+            Assert(NewSectExpansionCatalog.IsCustomSectName("六扇门"), "六扇门 must be recognized as custom sect");
+            Assert(!NewSectExpansionCatalog.IsCustomSectName("武当派"), "Vanilla sect must return false");
+
+            NewSectSpec xh = NewSectExpansionCatalog.NewSects[0];
+            NewSectSpec ls = NewSectExpansionCatalog.NewSects[1];
+            Assert(xh.BigMapX != ls.BigMapX && xh.BigMapY != ls.BigMapY, "Sect world map positions must be distinct");
+            Assert(xh.EntryStory == "门派玄火教_入门" && ls.EntryStory == "门派六扇门_入门", "Entry story keys mismatch");
+        }
+
+        private static void TestNewSectsExclusiveTalents()
+        {
+            string[] xhTalents = NewSectExpansionCatalog.GetExclusiveTalents("玄火教");
+            string[] lsTalents = NewSectExpansionCatalog.GetExclusiveTalents("六扇门");
+            Assert(xhTalents.Length == 2 && xhTalents[0] == "至刚至阳" && xhTalents[1] == "刀法增益",
+                "玄火教 exclusive graduate talents mismatch");
+            Assert(lsTalents.Length == 2 && lsTalents[0] == "追魂" && lsTalents[1] == "鬼魅",
+                "六扇门 exclusive graduate talents mismatch");
+        }
+
+        private static void TestNewSectsRolesIntegrity()
+        {
+            Assert(NewSectExpansionCatalog.NewSectRoles.Length == 6, "Expected 6 custom sect NPC roles");
+            for (int i = 0; i < NewSectExpansionCatalog.NewSectRoles.Length; i++)
+            {
+                NewSectRoleSpec r = NewSectExpansionCatalog.NewSectRoles[i];
+                Assert(r.MaxHp >= 2000 && r.SkillPairs.Length >= 2, "Role must have valid HP and >=2 skills: " + r.Key);
+            }
+        }
+
+        private static void TestNewSectsHeadFallbacks()
+        {
+            Assert(NewSectExpansionCatalog.CustomNpcHeads.Length == 4, "Expected 4 custom NPC heads");
+            string fb;
+            Assert(NewSectExpansionCatalog.TryGetHeadFallback("头像.瑶姬", out fb) && fb == "头像.任盈盈",
+                "瑶姬 portrait must fall back safely to 任盈盈");
+            Assert(NewSectExpansionCatalog.TryGetHeadFallback("头像.刘雄", out fb) && fb == "头像.胡斐",
+                "刘雄 portrait must fall back safely to 胡斐");
+            Assert(!NewSectExpansionCatalog.TryGetHeadFallback("头像.不存在", out fb),
+                "Unknown portrait key must return false");
         }
     }
 }

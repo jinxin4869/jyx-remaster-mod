@@ -936,8 +936,13 @@ namespace JyxRemasterMod.Patches
 
                 int added = 0;
                 added += EnsureMapUnit(doc, root, "洛阳", "五虎武馆", "洛阳城中以刀会友的武馆，可切磋求取【五虎断门刀】", "mod_saber_wuhu_start", "mod_saber_wuhu_win");
-                added += EnsureMapUnit(doc, root, "大轮寺雪山", "玄火刀坛", "雪山绝顶炽意逼人，似藏有至阳刀诀【玄火刀法】与神兵", "mod_saber_xuanhuo_start", "mod_saber_xuanhuo_win");
-                added += EnsureMapUnit(doc, root, "黑木崖", "断魂刀崖", "绝壁寒光森然，传闻留有至阴绝学【圆月天刀】与弯刀", "mod_saber_yuanyue_start", "mod_saber_yuanyue_win");
+
+                // Only add fallback mountain/cliff nodes if the dedicated 玄火教 & 六扇门 sects are explicitly disabled
+                if (!Plugin.OverrideConfig.EnableNewSaberSects.Value)
+                {
+                    added += EnsureMapUnit(doc, root, "大轮寺雪山", "玄火刀坛", "雪山绝顶炽意逼人，似藏有至阳刀诀【玄火刀法】与神兵", "mod_saber_xuanhuo_start", "mod_saber_xuanhuo_win");
+                    added += EnsureMapUnit(doc, root, "黑木崖", "断魂刀崖", "绝壁寒光森然，传闻留有至阴绝学【圆月天刀】与弯刀", "mod_saber_yuanyue_start", "mod_saber_yuanyue_win");
+                }
 
                 if (added > 0)
                 {
