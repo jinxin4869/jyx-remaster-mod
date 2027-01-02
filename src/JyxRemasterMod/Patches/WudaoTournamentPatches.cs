@@ -284,6 +284,40 @@ namespace JyxRemasterMod.Patches
         }
 
         private const string YuanbaoItemName = "元宝";
+        private static readonly HashSet<ShopSale> RebalancedSales = new HashSet<ShopSale>();
+
+        private static void ApplyWudaoCanzhangRebalance(Shop shop)
+        {
+            if (shop == null
+                || shop.Sales == null
+                || !Plugin.OverrideConfig.EnableWudaoCanzhangRebalance.Value
+                || string.IsNullOrEmpty(shop.Name)
+                || !shop.Name.StartsWith("武道大会.VIP", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            int limit = Math.Max(1, Math.Min(10, Plugin.OverrideConfig.WudaoCanzhangPerRoundLimit.Value));
+            for (int i = 0; i < shop.Sales.Count; i++)
+            {
+                ShopSale sale = shop.Sales[i];
+                if (sale == null
+                    || string.IsNullOrEmpty(sale.name)
+                    || !sale.name.EndsWith("残章", StringComparison.Ordinal)
+                    || sale.yuanbao <= 0
+                    || RebalancedSales.Contains(sale))
+                {
+                    continue;
+                }
+
+                sale.yuanbao = WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(sale.yuanbao, sale.name);
+                if (sale.limit == -1 || sale.limit > limit)
+                {
+                    sale.limit = limit;
+                }
+                RebalancedSales.Add(sale);
+            }
+        }
 
         // Defensive guard: prevent any missing <sale> item from crashing Shop.GetAvaliableSales() to an empty shop
         [HarmonyPrefix]
@@ -294,6 +328,8 @@ namespace JyxRemasterMod.Patches
             {
                 return true;
             }
+
+            ApplyWudaoCanzhangRebalance(__instance);
 
             Dictionary<ItemInstance, int> dict = new Dictionary<ItemInstance, int>();
             for (int i = 0; i < __instance.Sales.Count; i++)

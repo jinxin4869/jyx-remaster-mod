@@ -74,6 +74,7 @@ namespace JyxRemasterMod.Tests
             Run("AutoDiceRollerLogic flags impossible targets above base+40", TestAutoDiceImpossibleTargets);
             Run("AutoDiceRollerLogic supports AND/OR matching and keeps Top 3 candidates", TestAutoDiceSimulateTop3);
             Run("TongfuMinigameLogic prioritizes unowned uniques and weights 雷震剑法秘籍 at 3x", TestTongfuWeightedPool);
+            Run("WudaoTournamentLogic rebalances Canzhang VIP shop prices (Plan B: 20/12/8/4)", TestWudaoCanzhangRebalance);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -1095,6 +1096,18 @@ namespace JyxRemasterMod.Tests
             List<string> fallback = TongfuMinigameLogic.BuildWeightedDodgePool(tier14, allUniques, true, 3);
             Assert(fallback.Count == 2 && fallback.Contains("生生造化丹") && fallback.Contains("冬虫夏草"),
                 "Once all uniques are owned, pool must fall back cleanly to consumables");
+        }
+
+        private static void TestWudaoCanzhangRebalance()
+        {
+            Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(1, "基本内功残章") == 4, "基本内功残章 = 4");
+            Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(4, "降龙十八掌残章") == 20, "VIP1 vanilla = 20");
+            Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(3, "圆月天刀残章") == 20, "圆月天刀 = 20");
+            Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(3, "霹雳霸刀残章") == 20, "霹雳霸刀 = 20");
+            Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(3, "北冥神功残章") == 12, "VIP2 vanilla = 12");
+            Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(2, "玄阳离火功残章") == 12, "玄阳离火功 = 12");
+            Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(2, "青莲掌法残章") == 8, "VIP3 NPC = 8");
+            Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(1, "五虎断门刀残章") == 8, "五虎断门刀 = 8");
         }
     }
 }

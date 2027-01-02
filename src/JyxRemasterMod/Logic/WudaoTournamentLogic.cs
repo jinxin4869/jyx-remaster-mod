@@ -226,5 +226,36 @@ namespace JyxRemasterMod.Logic
             ordered.Sort(StringComparer.Ordinal);
             return string.Join("#", ordered.ToArray());
         }
+        /// <summary>
+        /// Plan B Canzhang pricing rebalance for Wudao VIP shops:
+        /// - 基本内功残章: 4 Yuanbao (was 1)
+        /// - VIP1 top tier (was 4, or 圆月天刀/霹雳霸刀): 20 Yuanbao
+        /// - VIP2 upper-mid tier (was 3, or 玄阳离火功/玄火刀法): 12 Yuanbao
+        /// - VIP3 mid tier (was 1..2): 8 Yuanbao
+        /// </summary>
+        public static int ComputeRebalancedCanzhangPrice(int originalYuanbaoCost, string itemName)
+        {
+            if (string.IsNullOrEmpty(itemName))
+            {
+                return originalYuanbaoCost;
+            }
+            if (string.Equals(itemName, "基本内功残章", StringComparison.Ordinal))
+            {
+                return 4;
+            }
+            if (string.Equals(itemName, "圆月天刀残章", StringComparison.Ordinal)
+                || string.Equals(itemName, "霹雳霸刀残章", StringComparison.Ordinal)
+                || originalYuanbaoCost >= 4)
+            {
+                return 20;
+            }
+            if (string.Equals(itemName, "玄阳离火功残章", StringComparison.Ordinal)
+                || string.Equals(itemName, "玄火刀法残章", StringComparison.Ordinal)
+                || originalYuanbaoCost == 3)
+            {
+                return 12;
+            }
+            return 8;
+        }
     }
 }

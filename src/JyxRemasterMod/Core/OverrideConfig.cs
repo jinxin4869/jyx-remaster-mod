@@ -105,6 +105,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableAutoDiceRoller { get; }
         public ConfigEntry<bool> EnableTongfuUniquePriority { get; }
         public ConfigEntry<int> LeizhenSwordDropWeight { get; }
+        public ConfigEntry<bool> EnableWudaoCanzhangRebalance { get; }
+        public ConfigEntry<int> WudaoCanzhangPerRoundLimit { get; }
 
         public string ModRootPath { get; }
 
@@ -647,6 +649,18 @@ namespace JyxRemasterMod.Core
                 "LeizhenSwordDropWeight",
                 3,
                 "[Tongfu] Drop weight multiplier for 雷震剑法秘籍 in the 14-16s DodgeUI tier (range 1..10; vanilla=1, default=3 -> 25% among 10 unowned uniques).");
+
+            EnableWudaoCanzhangRebalance = config.Bind(
+                "Progression",
+                "EnableWudaoCanzhangRebalance",
+                true,
+                "[Wudao] Raise Canzhang scroll Yuanbao prices (Plan B: 20/12/8/4) and enforce per-round stock limits in Wudao VIP shops.");
+
+            WudaoCanzhangPerRoundLimit = config.Bind(
+                "Progression",
+                "WudaoCanzhangPerRoundLimit",
+                2,
+                "[Wudao] Maximum purchases allowed per Canzhang scroll per Round in Wudao VIP shops (range 1..10; default=2).");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }
