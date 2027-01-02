@@ -890,11 +890,11 @@ namespace JyxRemasterMod.Patches
             {
                 float leftEdge = bgRt.anchoredPosition.x - bgRt.sizeDelta.x * 0.5f;
                 float topEdge = bgRt.anchoredPosition.y + bgRt.sizeDelta.y * 0.5f;
-                barRt.anchoredPosition = new Vector2(leftEdge + 168f, topEdge - 50f);
+                barRt.anchoredPosition = new Vector2(leftEdge + 158f, topEdge - 88f);
             }
             else
             {
-                barRt.anchoredPosition = new Vector2(-472f, 256f);
+                barRt.anchoredPosition = new Vector2(-482f, 218f);
             }
 
             Text sample = menu.GetComponentInChildren<Text>();
