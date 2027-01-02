@@ -10,17 +10,17 @@ namespace JyxRemasterMod.Patches
 {
     /// <summary>
     /// Grants cumulative Achievement Legacy rewards + Veteran Catch-Up bonuses + Round Milestone supplies
-    /// inside RollRoleUI.MakeBeginningCondition(), injects the Tier 100 heirloom accessory (百战侠名佩),
-    /// and accelerates newly joined companions when 100+ achievements are unlocked.
+    /// via a one-time system story right after the opening 南贤 intro (新手村_小村介绍 -> 小村),
+    /// injects the Tier 100 heirloom accessory (百战侠名佩), and accelerates newly joined companions
+    /// when 100+ achievements are unlocked.
     /// </summary>
     [HarmonyPatch]
     internal static class AchievementLegacyBonusPatches
     {
-        private static readonly FieldInfo MakeRoleField = AccessTools.Field(typeof(RollRoleUI), "makeRole");
-        private static readonly FieldInfo MakeMoneyField = AccessTools.Field(typeof(RollRoleUI), "makeMoney");
-        private static readonly FieldInfo MakeItemsField = AccessTools.Field(typeof(RollRoleUI), "makeItems");
+        private const string LegacyBonusGrantedKey = "mod_legacy_bonus_granted_v1";
+        private const string LegacyBonusStoryKey = "mod_legacy_bonus_grant";
 
-        private static LegacyBonusPackage _pendingLogPackage;
+        private static bool _justCompletedNanxianIntro;
         private static bool _inCompanionCatchUp;
 
         internal static bool HasHeirloomInPlay()
@@ -80,8 +80,18 @@ namespace JyxRemasterMod.Patches
         private static void InjectHeirloomItemPostfix(string url, ref string __result)
         {
             if (!Plugin.OverrideConfig.EnableAchievementLegacyBonus.Value
-                || string.IsNullOrEmpty(__result)
-                || !string.Equals(url, "items", StringComparison.OrdinalIgnoreCase))
+                || string.IsNullOrEmpty(__result))
+            {
+                return;
+            }
+
+            if (string.Equals(url, "storys", StringComparison.OrdinalIgnoreCase))
+            {
+                InjectLegacyGrantStory(ref __result);
+                return;
+            }
+
+            if (!string.Equals(url, "items", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
@@ -211,16 +221,81 @@ namespace JyxRemasterMod.Patches
             return GlobalData.Nicks != null ? GlobalData.Nicks.Count : 0;
         }
 
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(RollRoleUI), "MakeBeginningCondition")]
-        private static void ApplyAchievementLegacyBonusPostfix(RollRoleUI __instance)
+        private static void InjectLegacyGrantStory(ref string xml)
         {
-            _pendingLogPackage = null;
-            if (!Plugin.OverrideConfig.EnableAchievementLegacyBonus.Value
-                || __instance == null
-                || RuntimeData.Instance == null)
+            try
             {
-                return;
+                XmlDocument doc = new XmlDocument();
+                doc.LoadXml(xml);
+                XmlElement root = doc.DocumentElement;
+                if (root == null || root.SelectSingleNode("story[@name='" + LegacyBonusStoryKey + "']") != null)
+                {
+                    return;
+                }
+
+                XmlElement story = doc.CreateElement("story");
+                story.SetAttribute("name", LegacyBonusStoryKey);
+
+                XmlElement a1 = doc.CreateElement("action");
+                a1.SetAttribute("type", "SUGGEST");
+                a1.SetAttribute("value", "【系统】南贤感应到你过往的江湖历练，已为你发放成就传承与周目补给（详见左侧日志与人物属性面板）。");
+                story.AppendChild(a1);
+
+                XmlElement a2 = doc.CreateElement("action");
+                a2.SetAttribute("type", "SUGGEST");
+                a2.SetAttribute("value", "【提示】自由属性点可随时在游戏内「人物 → 属性」界面分配，无需在开局摇点界面急着加完。");
+                story.AppendChild(a2);
+
+                XmlElement res = doc.CreateElement("result");
+                res.SetAttribute("type", "map");
+                res.SetAttribute("value", "小村");
+                res.SetAttribute("ret", "0");
+                story.AppendChild(res);
+
+                root.AppendChild(story);
+                xml = doc.OuterXml;
+            }
+            catch (Exception ex)
+            {
+                if (Plugin.Log != null)
+                {
+                    Plugin.Log.LogError("[LegacyBonus] Failed to inject legacy grant story: " + ex.Message);
+                }
+            }
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(GameEngine), nameof(GameEngine.SwitchGameScene))]
+        private static bool GrantLegacyBonusAfterNanxianPrefix(string type, ref string value)
+        {
+            if (!Plugin.OverrideConfig.EnableAchievementLegacyBonus.Value
+                || RuntimeData.Instance == null
+                || string.IsNullOrEmpty(type)
+                || string.IsNullOrEmpty(value))
+            {
+                return true;
+            }
+
+            if (string.Equals(type, "story", StringComparison.Ordinal)
+                && string.Equals(value, "新手村_小村介绍", StringComparison.Ordinal))
+            {
+                _justCompletedNanxianIntro = true;
+                return true;
+            }
+
+            if (!string.Equals(type, "map", StringComparison.Ordinal)
+                || !string.Equals(value, "小村", StringComparison.Ordinal)
+                || !_justCompletedNanxianIntro)
+            {
+                return true;
+            }
+
+            _justCompletedNanxianIntro = false;
+
+            if (RuntimeData.Instance.KeyValues != null
+                && RuntimeData.Instance.KeyValues.ContainsKey(LegacyBonusGrantedKey))
+            {
+                return true;
             }
 
             int currentRound = Math.Max(1, RuntimeData.Instance.Round);
@@ -234,65 +309,56 @@ namespace JyxRemasterMod.Patches
 
             if (!pkg.HasAnyReward)
             {
-                return;
+                return true;
             }
 
-            _pendingLogPackage = pkg;
+            if (RuntimeData.Instance.KeyValues != null)
+            {
+                RuntimeData.Instance.KeyValues[LegacyBonusGrantedKey] = "1";
+            }
 
             // 1. Silver
-            if (pkg.Silver > 0 && MakeMoneyField != null)
+            if (pkg.Silver > 0)
             {
-                int curMoney = (int)MakeMoneyField.GetValue(__instance);
-                MakeMoneyField.SetValue(__instance, curMoney + pkg.Silver);
+                RuntimeData.Instance.Money += pkg.Silver;
             }
 
             // 2. Free stat points on Hero
-            if (pkg.FreeStatPoints > 0 && MakeRoleField != null)
+            if (pkg.FreeStatPoints > 0 && RuntimeData.Instance.Team != null && RuntimeData.Instance.Team.Count > 0)
             {
-                Role role = MakeRoleField.GetValue(__instance) as Role;
-                if (role != null)
+                Role hero = RuntimeData.Instance.Team[0];
+                if (hero != null)
                 {
-                    role.leftpoint += pkg.FreeStatPoints;
+                    hero.leftpoint += pkg.FreeStatPoints;
                 }
             }
 
             // 3. Items (safely skip any null item if an expansion feature is toggled off)
-            if (pkg.Items.Length > 0 && MakeItemsField != null)
+            if (pkg.Items.Length > 0)
             {
-                List<Item> makeItems = MakeItemsField.GetValue(__instance) as List<Item>;
-                if (makeItems != null)
+                for (int i = 0; i < pkg.Items.Length; i++)
                 {
-                    for (int i = 0; i < pkg.Items.Length; i++)
+                    Item it = Item.GetItem(pkg.Items[i]);
+                    if (it != null)
                     {
-                        Item it = Item.GetItem(pkg.Items[i]);
-                        if (it != null)
-                        {
-                            makeItems.Add(it);
-                        }
+                        RuntimeData.Instance.addItem(it);
                     }
                 }
             }
-        }
 
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(RollRoleUI), "JumpSelectCallback")]
-        private static void LogAchievementLegacyBonusOnStartPostfix()
-        {
-            if (_pendingLogPackage == null || RuntimeData.Instance == null)
-            {
-                return;
-            }
-
-            string summary = AchievementLegacyBonusLogic.BuildLogSummary(_pendingLogPackage);
-            _pendingLogPackage = null;
+            string summary = AchievementLegacyBonusLogic.BuildLogSummary(pkg);
             if (!string.IsNullOrEmpty(summary))
             {
                 RuntimeData.Instance.AddLog(summary);
                 if (Plugin.Log != null)
                 {
-                    Plugin.Log.LogInfo("[LegacyBonus] " + summary);
+                    Plugin.Log.LogInfo("[LegacyBonus] Granted after Nanxian intro: " + summary);
                 }
             }
+
+            // Redirect once to system notification story, which then returns directly to 小村
+            RuntimeData.Instance.gameEngine.SwitchGameScene("story", LegacyBonusStoryKey);
+            return false;
         }
     }
 }
