@@ -467,6 +467,164 @@ namespace JyxRemasterMod.Patches
             }
         }
 
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(AchievementPanelUI), "RefreshWuxue")]
+        private static void PolishWuxueMasteryCardsPostfix(AchievementPanelUI __instance)
+        {
+            if (__instance == null
+                || __instance.TabWuxue == null
+                || !Plugin.OverrideConfig.EnableWorldAUiRedesign.Value)
+            {
+                return;
+            }
+
+            Transform selectMenuTf = __instance.TabWuxue.transform.FindChild("SelectMenu");
+            if (selectMenuTf == null) return;
+
+            Transform contentTf = selectMenuTf.FindChild("SelectPanel/Content");
+            if (contentTf == null)
+            {
+                contentTf = selectMenuTf.FindChild("ScrollRect/Content");
+            }
+            if (contentTf == null) return;
+
+            BoostScroll(__instance.TabWuxue);
+
+            Font uiFont = FindFont(__instance);
+            for (int i = 0; i < contentTf.childCount; i++)
+            {
+                Transform cardTf = contentTf.GetChild(i);
+                StyleWuxueMasteryCard(cardTf, uiFont);
+            }
+        }
+
+        private static void StyleWuxueMasteryCard(Transform cardTf, Font uiFont)
+        {
+            if (cardTf == null) return;
+
+            // 1. Frame the icon with World A antique bronze outer border (replacing stark black mobile edge)
+            Transform iconTf = cardTf.FindChild("IconImage");
+            if (iconTf != null)
+            {
+                Outline iconOl = iconTf.GetComponent<Outline>();
+                if (iconOl == null) iconOl = iconTf.gameObject.AddComponent<Outline>();
+                iconOl.effectColor = ModTheme.BronzeOuter;
+                iconOl.effectDistance = new Vector2(1.5f, -1.5f);
+            }
+
+            // 2. Replace oversized floating white "20" with a crisp World A corner woodblock seal badge
+            Transform lvTf = cardTf.FindChild("LevelText");
+            if (lvTf != null)
+            {
+                Text lvTxt = lvTf.GetComponent<Text>();
+                if (lvTxt != null)
+                {
+                    int lvVal = 0;
+                    int.TryParse((lvTxt.text ?? string.Empty).Trim(), out lvVal);
+                    bool isMaster = lvVal >= 20;
+
+                    lvTxt.color = ModTheme.IvoryText;
+                    lvTxt.fontSize = 13;
+                    lvTxt.fontStyle = FontStyle.Bold;
+                    lvTxt.alignment = TextAnchor.MiddleCenter;
+                    if (uiFont != null) lvTxt.font = uiFont;
+
+                    Outline[] ols = lvTf.GetComponents<Outline>();
+                    for (int k = 0; k < ols.Length; k++) ols[k].enabled = false;
+                    Shadow[] shs = lvTf.GetComponents<Shadow>();
+                    for (int k = 0; k < shs.Length; k++) shs[k].enabled = false;
+
+                    RectTransform lrt = lvTf as RectTransform;
+                    if (lrt != null && iconTf != null)
+                    {
+                        Transform badgeTf = iconTf.FindChild("JyxMod_WuxueLvBadge");
+                        if (badgeTf == null)
+                        {
+                            GameObject badge = new GameObject("JyxMod_WuxueLvBadge", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+                            badge.layer = iconTf.gameObject.layer;
+                            badge.transform.SetParent(iconTf, false);
+                            CanvasGroup cg = badge.GetComponent<CanvasGroup>();
+                            cg.blocksRaycasts = false;
+                            cg.interactable = false;
+
+                            RectTransform brt = badge.GetComponent<RectTransform>();
+                            brt.anchorMin = new Vector2(1f, 1f);
+                            brt.anchorMax = new Vector2(1f, 1f);
+                            brt.pivot = new Vector2(1f, 1f);
+                            brt.anchoredPosition = new Vector2(-2f, -2f);
+                            brt.sizeDelta = new Vector2(26f, 19f);
+
+                            Image bImg = badge.GetComponent<Image>();
+                            bImg.sprite = ModTheme.GetSolidSprite();
+                            bImg.color = isMaster ? ModTheme.CinnabarSeal : ModTheme.CeladonAction;
+
+                            Outline bOl = badge.AddComponent<Outline>();
+                            bOl.effectColor = isMaster ? ModTheme.GoldInner : ModTheme.IvoryText;
+                            bOl.effectDistance = new Vector2(1f, -1f);
+
+                            GameObject numObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+                            numObj.layer = iconTf.gameObject.layer;
+                            numObj.transform.SetParent(badge.transform, false);
+                            RectTransform nrt = numObj.GetComponent<RectTransform>();
+                            nrt.anchorMin = Vector2.zero;
+                            nrt.anchorMax = Vector2.one;
+                            nrt.offsetMin = Vector2.zero;
+                            nrt.offsetMax = Vector2.zero;
+
+                            Text nt = numObj.GetComponent<Text>();
+                            if (uiFont != null) nt.font = uiFont;
+                            nt.fontSize = 12;
+                            nt.fontStyle = FontStyle.Bold;
+                            nt.alignment = TextAnchor.MiddleCenter;
+                            nt.color = ModTheme.IvoryText;
+                            nt.text = lvTxt.text;
+                            badgeTf = badge.transform;
+                        }
+                        else
+                        {
+                            Image bImg = badgeTf.GetComponent<Image>();
+                            if (bImg != null) bImg.color = isMaster ? ModTheme.CinnabarSeal : ModTheme.CeladonAction;
+                            Outline bOl = badgeTf.GetComponent<Outline>();
+                            if (bOl != null) bOl.effectColor = isMaster ? ModTheme.GoldInner : ModTheme.IvoryText;
+                            Text[] nts = badgeTf.GetComponentsInChildren<Text>(true);
+                            if (nts.Length > 0 && nts[0] != null) nts[0].text = lvTxt.text;
+                        }
+
+                        // Hide raw floating vanilla LevelText
+                        lvTxt.enabled = false;
+                    }
+                }
+            }
+
+            // 3. Restyle skill name label to crisp World A dark ink (strip mobile white-on-black outline)
+            Transform nameTf = cardTf.FindChild("NameText");
+            if (nameTf != null)
+            {
+                Text nameTxt = nameTf.GetComponent<Text>();
+                if (nameTxt != null)
+                {
+                    nameTxt.color = ModTheme.InkTextPrimary;
+                    nameTxt.fontSize = 13;
+                    nameTxt.fontStyle = FontStyle.Bold;
+                    nameTxt.alignment = TextAnchor.UpperCenter;
+                    nameTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    nameTxt.verticalOverflow = VerticalWrapMode.Overflow;
+
+                    Outline[] ols = nameTf.GetComponents<Outline>();
+                    for (int k = 0; k < ols.Length; k++) ols[k].enabled = false;
+                    Shadow[] shs = nameTf.GetComponents<Shadow>();
+                    for (int k = 0; k < shs.Length; k++) shs[k].enabled = false;
+
+                    // Nudge cleanly below icon bottom edge so it never overlaps artwork
+                    RectTransform nrt = nameTf as RectTransform;
+                    if (nrt != null)
+                    {
+                        nrt.anchoredPosition = new Vector2(0f, -44f);
+                    }
+                }
+            }
+        }
+
         private static void BoostScroll(GameObject tab)
         {
             if (tab == null) return;

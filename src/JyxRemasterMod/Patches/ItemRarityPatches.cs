@@ -101,7 +101,7 @@ namespace JyxRemasterMod.Patches
 
             int count = item.AdditionTriggers != null ? item.AdditionTriggers.Count : 0;
             int maxSlots = GetCurrentMaxSlots();
-            ItemRarityStyle style = ItemRarityLogic.GetStyle(count);
+            ItemRarityStyle style = ItemRarityLogic.GetStyle(count, item.Name);
 
             Transform nameTf = __instance.transform.FindChild("NameText");
             if (nameTf != null)
@@ -109,7 +109,8 @@ namespace JyxRemasterMod.Patches
                 Text nt = nameTf.GetComponent<Text>();
                 if (nt != null)
                 {
-                    nt.text = ItemRarityLogic.FormatDetailTitle(item.Name, count);
+                    bool isHeirloom = string.Equals(item.Name, AchievementLegacyBonusLogic.HeirloomItemName, StringComparison.Ordinal);
+                    nt.text = isHeirloom ? (item.Name + " ★") : ItemRarityLogic.FormatDetailTitle(item.Name, count);
                     nt.color = HexToColor(style.ColorHex);
                 }
             }
@@ -120,7 +121,10 @@ namespace JyxRemasterMod.Patches
                 Text tt = typeTf.GetComponent<Text>();
                 if (tt != null)
                 {
-                    tt.text = ItemRarityLogic.FormatDetailSlotSummary(item.GetTypeStr(), count, maxSlots);
+                    bool isHeirloom = string.Equals(item.Name, AchievementLegacyBonusLogic.HeirloomItemName, StringComparison.Ordinal);
+                    tt.text = isHeirloom
+                        ? string.Format("{0}【神话・成就信物】・词条 {1}/{2}", item.GetTypeStr(), count, maxSlots)
+                        : ItemRarityLogic.FormatDetailSlotSummary(item.GetTypeStr(), count, maxSlots);
                     tt.color = ModTheme.InkTextSecondary;
                 }
             }
@@ -178,7 +182,7 @@ namespace JyxRemasterMod.Patches
                 }
 
                 int cnt = inst.AdditionTriggers != null ? inst.AdditionTriggers.Count : 0;
-                ItemRarityStyle style = ItemRarityLogic.GetStyle(cnt);
+                ItemRarityStyle style = ItemRarityLogic.GetStyle(cnt, inst.Name);
                 ApplyOrHideSealStamp(iconTf, style, 19f, 17f, 11);
             }
         }

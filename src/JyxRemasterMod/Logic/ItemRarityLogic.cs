@@ -49,8 +49,14 @@ namespace JyxRemasterMod.Logic
             return VanillaMaxAffixSlots;
         }
 
-        public static ItemRarityStyle GetStyle(int additionTriggerCount)
+        public static ItemRarityStyle GetStyle(int additionTriggerCount, string itemName = null)
         {
+            // 100-achievement memorial heirloom always displays as Mythic (神)
+            if (string.Equals(itemName, AchievementLegacyBonusLogic.HeirloomItemName, StringComparison.Ordinal))
+            {
+                return new ItemRarityStyle(Math.Max(6, additionTriggerCount), "神", "神话", "#9E2B22", true, true);
+            }
+
             int c = Math.Max(0, additionTriggerCount);
             if (c >= 5)
             {
