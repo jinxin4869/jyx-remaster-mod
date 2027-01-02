@@ -99,6 +99,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableZhenlongHighInternalCanzhang { get; }
         public ConfigEntry<bool> EnableGuestHeroAndBreakthroughEvents { get; }
         public ConfigEntry<bool> EnableLevelBreakthrough { get; }
+        public ConfigEntry<bool> EnableImpeccableRarityUi { get; }
+        public ConfigEntry<bool> EnableEquipmentSixSlots { get; }
 
         public string ModRootPath { get; }
 
@@ -605,6 +607,18 @@ namespace JyxRemasterMod.Core
                 "EnableLevelBreakthrough",
                 true,
                 "[Progression] Enable NG+ Level Breakthrough (R11+: Lv30, R21+: Lv35, R31+: Lv40) after clearing 1 hidden boss, synced for both player and enemies with Lv25/Lv30 damage milestones.");
+
+            EnableImpeccableRarityUi = config.Bind(
+                "UI",
+                "EnableImpeccableRarityUi",
+                true,
+                "[UI] World A woodblock seal rarity stamps (精/良/稀/绝/神) on equipment icons, quiet 0-slot commons, and high-contrast Xuan-paper detail titles.");
+
+            EnableEquipmentSixSlots = config.Bind(
+                "Progression",
+                "EnableEquipmentSixSlots",
+                true,
+                "[Progression] Expand maximum random equipment affix slots (AdditionTriggers) from 4 to 6 during R11+ breakthrough.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

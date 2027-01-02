@@ -64,6 +64,7 @@ namespace JyxRemasterMod.Tests
             Run("InternalSkillExpansionLogic gates Zhenlong hard 8..10 internal Canzhang drops at R11+ and excludes hidden bosses", TestInternalSkillExpansionLogic);
             Run("GuestHeroEventsLogic validates portrait mappings and Wudang Taiji quiz answers", TestGuestHeroEventsLogic);
             Run("LevelBreakthroughLogic scales caps R11=30, R21=35, R31=40 and Lv25/Lv30 damage bonuses", TestLevelBreakthroughLogic);
+            Run("ItemRarityLogic expands R11+ slots to 6 and maps World A seal stamps & titles cleanly", TestItemRarityLogic);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -912,6 +913,23 @@ namespace JyxRemasterMod.Tests
             Assert(Math.Abs(LevelBreakthroughLogic.GetMilestoneDamageMultiplier(25, 10) - 1.10f) < 0.001f, "Lv25 = 1.10x");
             Assert(Math.Abs(LevelBreakthroughLogic.GetMilestoneDamageMultiplier(10, 30) - 1.20f) < 0.001f, "Lv30 = 1.20x");
             Assert(LevelBreakthroughLogic.GetLv30MasteryTitle("纯阳无极功") == "纯阳太极", "纯阳无极功 Lv30 title mismatch");
+        }
+
+        private static void TestItemRarityLogic()
+        {
+            Assert(ItemRarityLogic.GetMaxAffixSlots(10, true, true) == 4, "R10 stays at 4 slots");
+            Assert(ItemRarityLogic.GetMaxAffixSlots(12, false, true) == 4, "R12 without boss clear stays at 4 slots");
+            Assert(ItemRarityLogic.GetMaxAffixSlots(11, true, true) == 6, "R11 with boss clear unlocks 6 slots");
+            Assert(ItemRarityLogic.GetMaxAffixSlots(15, true, false) == 4, "Disabled expansion stays at 4 slots");
+
+            Assert(!ItemRarityLogic.GetStyle(0).ShowSealStamp, "0-slot common must stay quiet without seal stamp");
+            Assert(ItemRarityLogic.GetStyle(1).SealGlyph == "精", "1 slot = 精");
+            Assert(ItemRarityLogic.GetStyle(2).SealGlyph == "良", "2 slots = 良");
+            Assert(ItemRarityLogic.GetStyle(3).SealGlyph == "稀", "3 slots = 稀");
+            Assert(ItemRarityLogic.GetStyle(4).SealGlyph == "绝", "4 slots = 绝");
+            Assert(ItemRarityLogic.GetStyle(6).SealGlyph == "神" && ItemRarityLogic.GetStyle(6).UseGoldBorder, "6 slots = 神 with gold border");
+            Assert(ItemRarityLogic.FormatDetailTitle("玄铁剑", 6) == "玄铁剑 +6", "Title suffix mismatch");
+            Assert(ItemRarityLogic.FormatDetailSlotSummary("武器", 5, 6).Contains("神话") && ItemRarityLogic.FormatDetailSlotSummary("武器", 5, 6).Contains("5/6"), "Slot summary mismatch");
         }
 
         private static void TestAchievementHintLogic()
