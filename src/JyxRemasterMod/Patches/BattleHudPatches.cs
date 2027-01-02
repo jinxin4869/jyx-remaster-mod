@@ -121,15 +121,32 @@ namespace JyxRemasterMod.Patches
                 rt.pivot = new Vector2(1f, 1f);
                 rt.anchoredPosition = new Vector2(-18f, -74f);
             }
-            rt.sizeDelta = new Vector2(104f, 28f);
+            rt.sizeDelta = new Vector2(88f, 26f);
 
+            // Plan 1: Translucent dark ink + double antique bronze-gold border blending naturally under ink calligraphy
             Image bg = pillObj.GetComponent<Image>();
             bg.sprite = ModTheme.GetSolidSprite();
-            bg.color = ModTheme.ChromeInk;
+            bg.color = new Color(0.08f, 0.06f, 0.055f, 0.86f);
 
-            Outline border = pillObj.AddComponent<Outline>();
-            border.effectColor = ModTheme.GoldInner;
-            border.effectDistance = new Vector2(1f, -1f);
+            Outline outerBorder = pillObj.AddComponent<Outline>();
+            outerBorder.effectColor = new Color(0.77f, 0.62f, 0.36f, 0.94f);
+            outerBorder.effectDistance = new Vector2(1.5f, -1.5f);
+
+            // Subtle inner dark-bronze hairline frame
+            GameObject innerFrame = new GameObject("InnerHairline", typeof(RectTransform), typeof(Image));
+            innerFrame.layer = configUi.gameObject.layer;
+            innerFrame.transform.SetParent(pillObj.transform, false);
+            RectTransform ifRt = innerFrame.GetComponent<RectTransform>();
+            ifRt.anchorMin = Vector2.zero;
+            ifRt.anchorMax = Vector2.one;
+            ifRt.offsetMin = new Vector2(3f, 3f);
+            ifRt.offsetMax = new Vector2(-3f, -3f);
+            Image ifImg = innerFrame.GetComponent<Image>();
+            ifImg.sprite = ModTheme.GetSolidSprite();
+            ifImg.color = new Color(0f, 0f, 0f, 0f);
+            Outline innerLine = innerFrame.AddComponent<Outline>();
+            innerLine.effectColor = new Color(0.47f, 0.36f, 0.19f, 0.65f);
+            innerLine.effectDistance = new Vector2(1f, -1f);
 
             GameObject labelObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
             labelObj.layer = configUi.gameObject.layer;
@@ -145,8 +162,11 @@ namespace JyxRemasterMod.Patches
             txt.fontSize = 15;
             txt.fontStyle = FontStyle.Bold;
             txt.alignment = TextAnchor.MiddleCenter;
-            txt.color = ModTheme.IvoryText;
+            txt.color = new Color(0.96f, 0.85f, 0.58f, 1f);
             txt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Shadow txtShadow = labelObj.AddComponent<Shadow>();
+            txtShadow.effectColor = new Color(0f, 0f, 0f, 0.80f);
+            txtShadow.effectDistance = new Vector2(1f, -1f);
 
             Button btn = pillObj.GetComponent<Button>();
             btn.targetGraphic = bg;
@@ -199,25 +219,29 @@ namespace JyxRemasterMod.Patches
             Image bg = pillTr.GetComponent<Image>();
             if (bg != null)
             {
-                if (_currentStage == BattleHudLogic.StageNormal)
-                {
-                    bg.color = ModTheme.ChromeInk;
-                }
-                else if (_currentStage == BattleHudLogic.StageFast1)
-                {
-                    bg.color = ModTheme.CeladonAction;
-                }
-                else
-                {
-                    bg.color = ModTheme.CinnabarSeal;
-                }
+                // Plan 1: Always translucent dark ink, slightly softer opacity when normal 1.8x
+                bg.color = _currentStage == BattleHudLogic.StageNormal
+                    ? new Color(0.08f, 0.06f, 0.055f, 0.72f)
+                    : new Color(0.08f, 0.06f, 0.055f, 0.88f);
             }
 
             Transform lblTr = pillTr.FindChild("Label");
             Text txt = lblTr != null ? lblTr.GetComponent<Text>() : null;
             if (txt != null)
             {
-                txt.text = BattleHudLogic.FormatSpeedLabel(_currentStage, fastScale);
+                txt.text = BattleHudLogic.FormatCompactSpeedLabel(_currentStage, fastScale);
+                if (_currentStage == BattleHudLogic.StageNormal)
+                {
+                    txt.color = new Color(0.84f, 0.80f, 0.71f, 0.90f);
+                }
+                else if (_currentStage == BattleHudLogic.StageFast1)
+                {
+                    txt.color = new Color(0.75f, 0.91f, 0.78f, 1f);
+                }
+                else
+                {
+                    txt.color = new Color(0.97f, 0.86f, 0.58f, 1f);
+                }
             }
         }
 

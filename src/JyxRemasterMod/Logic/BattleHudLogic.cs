@@ -104,6 +104,15 @@ namespace JyxRemasterMod.Logic
             return string.Format(CultureInfo.InvariantCulture, "倍速 {0:0.0}x", scale);
         }
 
+        public static string FormatCompactSpeedLabel(int stage, float configuredFastScale)
+        {
+            int s = NormalizeStage(stage);
+            float scale = GetTimeScaleForStage(s, configuredFastScale);
+            return s == StageNormal
+                ? string.Format(CultureInfo.InvariantCulture, "{0:0.0}x", scale)
+                : string.Format(CultureInfo.InvariantCulture, "» {0:0.0}x", scale);
+        }
+
         public static string AbbreviateBuffName(string name)
         {
             if (string.IsNullOrEmpty(name))

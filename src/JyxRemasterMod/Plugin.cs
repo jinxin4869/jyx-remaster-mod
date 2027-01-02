@@ -13,7 +13,7 @@ namespace JyxRemasterMod
     {
         public const string PluginGuid = "com.jyx.remaster";
         public const string PluginName = "JyxRemasterMod";
-        public const string PluginVersion = "0.9.6";
+        public const string PluginVersion = "0.9.7";
 
         internal static ManualLogSource Log { get; private set; }
         internal static OverrideConfig OverrideConfig { get; private set; }
@@ -69,6 +69,7 @@ namespace JyxRemasterMod
             {
                 "Maps",
                 "BattleBg",
+                "BattleSprites",
                 "CGs",
                 "Heads",
                 "Icons",

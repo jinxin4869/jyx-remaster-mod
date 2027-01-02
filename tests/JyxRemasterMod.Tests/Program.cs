@@ -48,6 +48,7 @@ namespace JyxRemasterMod.Tests
             Run("NewSectExpansionCatalog assigns distinct graduate-exclusive talents for 玄火教 and 六扇门", TestNewSectsExclusiveTalents);
             Run("NewSectExpansionCatalog defines 6 custom NPC roles with valid skills and internal arts", TestNewSectsRolesIntegrity);
             Run("NewSectExpansionCatalog provides safe vanilla high-res fallbacks for all 4 custom NPC heads", TestNewSectsHeadFallbacks);
+            Run("BattleSpriteRectMath maps trimmed textureRect, pivot offset, and PPU onto 2x HD atlas with zero drift", TestBattleSpriteRectMath);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -591,6 +592,25 @@ namespace JyxRemasterMod.Tests
                 "刘雄 portrait must fall back safely to 胡斐");
             Assert(!NewSectExpansionCatalog.TryGetHeadFallback("头像.不存在", out fb),
                 "Unknown portrait key must return false");
+        }
+
+        private static void TestBattleSpriteRectMath()
+        {
+            HdSpriteRectParams p = BattleSpriteRectMath.ComputeScaledSpriteParams(
+                240f, 120f, 80f, 160f,
+                110f, 30f,
+                150f, 70f,
+                1f,
+                2f, 2f,
+                2048, 1024);
+
+            Assert(Math.Abs(p.RectX - 480f) < 0.01f && Math.Abs(p.RectY - 240f) < 0.01f, "Scaled rect origin mismatch");
+            Assert(Math.Abs(p.RectWidth - 160f) < 0.01f && Math.Abs(p.RectHeight - 320f) < 0.01f, "Scaled rect size mismatch");
+            Assert(Math.Abs(p.NormPivotX - 0.5f) < 0.001f && Math.Abs(p.NormPivotY - 0.25f) < 0.001f,
+                "Trimmed-relative normalized pivot must keep feet locked to ground");
+            Assert(Math.Abs(p.PixelsPerUnit - 2f) < 0.001f, "PPU must scale 2x so world size stays identical");
+            Assert(BattleHudLogic.FormatCompactSpeedLabel(BattleHudLogic.StageNormal, 4.5f) == "1.8x", "Compact normal speed label mismatch");
+            Assert(BattleHudLogic.FormatCompactSpeedLabel(BattleHudLogic.StageFast2, 4.5f) == "» 4.5x", "Compact fast speed label mismatch");
         }
     }
 }

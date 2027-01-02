@@ -37,6 +37,8 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
+            HideVanillaCameraButton(__instance);
+
             Transform root = EnsureMemoHud(__instance);
             if (root == null) return;
 
@@ -56,10 +58,31 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
+            HideVanillaCameraButton(__instance);
+
             Transform root = EnsureMemoHud(__instance);
             if (root != null && root.gameObject.activeSelf)
             {
                 RefreshMemoHud(__instance, root);
+            }
+        }
+
+        private static void HideVanillaCameraButton(MapUI mapUi)
+        {
+            Transform host = FindMemoHostCanvas(mapUi);
+            if (host == null) return;
+
+            Transform[] all = host.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                Transform tr = all[i];
+                if (tr != null && string.Equals(tr.name, "CameraButton", StringComparison.Ordinal))
+                {
+                    if (tr.gameObject.activeSelf)
+                    {
+                        tr.gameObject.SetActive(false);
+                    }
+                }
             }
         }
 
@@ -151,32 +174,35 @@ namespace JyxRemasterMod.Patches
             rootObj.layer = layer;
             rootObj.transform.SetParent(host, false);
 
+            // Place neatly in the top-right corner where the hidden CameraButton originally sat
             RectTransform rootRt = rootObj.GetComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0f, 1f);
-            rootRt.anchorMax = new Vector2(0f, 1f);
-            rootRt.pivot = new Vector2(0f, 1f);
-            rootRt.anchoredPosition = new Vector2(16f, -94f);
+            rootRt.anchorMin = new Vector2(1f, 1f);
+            rootRt.anchorMax = new Vector2(1f, 1f);
+            rootRt.pivot = new Vector2(1f, 1f);
+            rootRt.anchoredPosition = new Vector2(-18f, -54f);
             rootRt.sizeDelta = new Vector2(360f, 420f);
 
-            // 1. Compact Cinnabar Seal Toggle Button (Plan 1 Minimal look)
+            // 1. World A Rosewood Octagonal Plaque Toggle Button (zero overlap with hero portrait!)
             GameObject btnObj = new GameObject(MemoButtonName, typeof(RectTransform), typeof(Image), typeof(Button));
             btnObj.layer = layer;
             btnObj.transform.SetParent(rootObj.transform, false);
 
             RectTransform btnRt = btnObj.GetComponent<RectTransform>();
-            btnRt.anchorMin = new Vector2(0f, 1f);
-            btnRt.anchorMax = new Vector2(0f, 1f);
-            btnRt.pivot = new Vector2(0f, 1f);
+            btnRt.anchorMin = new Vector2(1f, 1f);
+            btnRt.anchorMax = new Vector2(1f, 1f);
+            btnRt.pivot = new Vector2(1f, 1f);
             btnRt.anchoredPosition = Vector2.zero;
-            btnRt.sizeDelta = new Vector2(164f, 34f);
+            btnRt.sizeDelta = new Vector2(178f, 40f);
 
             Image btnImg = btnObj.GetComponent<Image>();
-            btnImg.sprite = ModTheme.GetSolidSprite();
-            btnImg.color = ModTheme.CinnabarSeal;
-
-            Outline btnBorder = btnObj.AddComponent<Outline>();
-            btnBorder.effectColor = ModTheme.GoldInner;
-            btnBorder.effectDistance = new Vector2(1.5f, -1.5f);
+            if (!UiSkinService.TryApplySkin(btnImg, "role_tab_plaque", false, true))
+            {
+                btnImg.sprite = ModTheme.GetSolidSprite();
+                btnImg.color = new Color(0.10f, 0.08f, 0.065f, 0.88f);
+                Outline btnBorder = btnObj.AddComponent<Outline>();
+                btnBorder.effectColor = ModTheme.GoldInner;
+                btnBorder.effectDistance = new Vector2(1.5f, -1.5f);
+            }
 
             GameObject btnLblObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
             btnLblObj.layer = layer;
@@ -184,15 +210,18 @@ namespace JyxRemasterMod.Patches
             RectTransform lblRt = btnLblObj.GetComponent<RectTransform>();
             lblRt.anchorMin = Vector2.zero;
             lblRt.anchorMax = Vector2.one;
-            lblRt.offsetMin = Vector2.zero;
-            lblRt.offsetMax = Vector2.zero;
+            lblRt.offsetMin = new Vector2(8f, 0f);
+            lblRt.offsetMax = new Vector2(-8f, 0f);
 
             Text btnTxt = btnLblObj.GetComponent<Text>();
             if (uiFont != null) btnTxt.font = uiFont;
             btnTxt.fontSize = 15;
             btnTxt.fontStyle = FontStyle.Bold;
             btnTxt.alignment = TextAnchor.MiddleCenter;
-            btnTxt.color = ModTheme.IvoryText;
+            btnTxt.color = new Color(0.97f, 0.92f, 0.80f, 1f);
+            Shadow lblShadow = btnLblObj.AddComponent<Shadow>();
+            lblShadow.effectColor = new Color(0f, 0f, 0f, 0.72f);
+            lblShadow.effectDistance = new Vector2(1f, -1f);
 
             Button toggleBtn = btnObj.GetComponent<Button>();
             toggleBtn.targetGraphic = btnImg;
@@ -203,16 +232,16 @@ namespace JyxRemasterMod.Patches
                 RefreshMemoHud(mapUi, rootObj.transform);
             });
 
-            // 2. Slim Single-Sheet Xuan-Paper Drawer (Plan 1 frame x Plan 3 structured info)
+            // 2. Slim Single-Sheet Xuan-Paper Drawer anchored top-right (unfurls cleanly downward-left)
             GameObject drawer = new GameObject(MemoDrawerName, typeof(RectTransform), typeof(Image));
             drawer.layer = layer;
             drawer.transform.SetParent(rootObj.transform, false);
 
             RectTransform drRt = drawer.GetComponent<RectTransform>();
-            drRt.anchorMin = new Vector2(0f, 1f);
-            drRt.anchorMax = new Vector2(0f, 1f);
-            drRt.pivot = new Vector2(0f, 1f);
-            drRt.anchoredPosition = new Vector2(0f, -40f);
+            drRt.anchorMin = new Vector2(1f, 1f);
+            drRt.anchorMax = new Vector2(1f, 1f);
+            drRt.pivot = new Vector2(1f, 1f);
+            drRt.anchoredPosition = new Vector2(0f, -46f);
             drRt.sizeDelta = new Vector2(360f, 362f);
 
             Image drBg = drawer.GetComponent<Image>();

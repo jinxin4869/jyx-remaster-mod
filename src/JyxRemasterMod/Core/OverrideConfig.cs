@@ -7,6 +7,7 @@ namespace JyxRemasterMod.Core
     {
         // Asset & XML overrides
         public ConfigEntry<bool> EnableGraphicOverrides { get; }
+        public ConfigEntry<bool> EnableHdBattleSprites { get; }
         public ConfigEntry<int> LargeTextureCacheCapacity { get; }
         public ConfigEntry<bool> EnableXmlOverrides { get; }
         public ConfigEntry<bool> ForceLocalXmlBundle { get; }
@@ -95,6 +96,12 @@ namespace JyxRemasterMod.Core
                 "EnableGraphicOverrides",
                 true,
                 "Load replacement PNG/JPG sprites from the Mod folder when present, falling back to original assets otherwise.");
+
+            EnableHdBattleSprites = config.Bind(
+                "Graphics",
+                "EnableHdBattleSprites",
+                true,
+                "Swap 2D battle character SpriteAtlasTextures with upscaled PNGs from Mod/BattleSprites/ at runtime (LRU cached).");
 
             LargeTextureCacheCapacity = config.Bind(
                 "Graphics",
