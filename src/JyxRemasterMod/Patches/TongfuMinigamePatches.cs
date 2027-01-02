@@ -193,7 +193,51 @@ namespace JyxRemasterMod.Patches
             _dodgeFinished = false;
             _dodgeFinalElapsed = 0f;
             _dodgeBriefingOpen = true;
+            NormalizeDodgePlayerScale(__instance);
             EnsureDodgeUi(__instance);
+        }
+
+        private static void NormalizeDodgePlayerScale(DodgeUI instance)
+        {
+            if (instance == null || instance.zhu == null || instance.zhu.sprite == null)
+            {
+                return;
+            }
+
+            // Target the exact visual world size of the vanilla opponent portraits (dong/xi/nan/bei)
+            float targetWorldSize = 0f;
+            if (instance.dong != null && instance.dong.sprite != null)
+            {
+                targetWorldSize = Mathf.Max(instance.dong.bounds.size.x, instance.dong.bounds.size.y);
+            }
+            if (targetWorldSize < 0.05f)
+            {
+                targetWorldSize = 1.28f;
+            }
+
+            Vector3 spriteSize = instance.zhu.sprite.bounds.size;
+            float unscaledMax = Mathf.Max(spriteSize.x, spriteSize.y);
+            if (unscaledMax < 0.001f)
+            {
+                return;
+            }
+
+            float parentScaleX = instance.zhu.transform.parent != null ? Mathf.Abs(instance.zhu.transform.parent.lossyScale.x) : 1f;
+            float parentScaleY = instance.zhu.transform.parent != null ? Mathf.Abs(instance.zhu.transform.parent.lossyScale.y) : 1f;
+            float parentScale = Mathf.Max(0.001f, Mathf.Max(parentScaleX, parentScaleY));
+
+            float desiredLocalScale = (targetWorldSize / unscaledMax) / parentScale;
+            instance.zhu.transform.localScale = new Vector3(desiredLocalScale, desiredLocalScale, 1f);
+
+            if (Plugin.Log != null)
+            {
+                Plugin.Log.LogInfo(string.Format(
+                    "[TongfuDodge] Normalized zhu sprite='{0}' raw={1:0.00} target={2:0.00} localScale={3:0.000}",
+                    instance.zhu.sprite.name,
+                    unscaledMax,
+                    targetWorldSize,
+                    desiredLocalScale));
+            }
         }
 
         [HarmonyPrefix]
