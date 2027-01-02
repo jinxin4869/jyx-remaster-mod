@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -11,11 +12,15 @@ using UnityEngine.UI;
 namespace JyxRemasterMod.Patches
 {
     /// <summary>
-    /// Plan 3 Unified World A (宋版書閣 · 宣紙墨韻) HUD for 同福客栈 minigames:
-    /// - 佟湘玉 轻功 (DodgeUI): live stopwatch, 0..23s scale bar with 5/10/14/17/20/23s ticks,
-    ///   and idle-only pre-run Xuan-paper reward preview with _tfkz acquired status.
-    /// - 白展堂 葵花点穴手 (WhacAMole): live 30s countdown scale bar (10/20/30s ticks),
-    ///   live score & loot counter, and unobtrusive bottom-left _tfkz unique checklist.
+    /// v0.9.27 Plan 3 Polished World A (宋版書閣 · 宣紙墨韻) HUD for 同福客栈 minigames:
+    /// - 佟湘玉 轻功 (DodgeUI):
+    ///   * Full centered Xuan-paper briefing modal (zero text overlap, click to dismiss -> click again to start)
+    ///   * Top woodblock stopwatch + 0..23s scale bar (5/10/14/17/20/23s ticks)
+    ///   * Freezes stopwatch cleanly on GameOver() (fixes vanilla leaving flag=true)
+    /// - 白展堂 葵花点穴手 (WhacAMole):
+    ///   * Full centered Xuan-paper briefing modal pausing countdown until player clicks Start
+    ///   * Top woodblock 30s countdown scale bar (10/20/30s ticks) + live score & loot count
+    ///   * Clean bottom-left _tfkz strip with safe margins (zero left-edge clipping)
     /// </summary>
     [HarmonyPatch]
     internal static class TongfuMinigamePatches
@@ -27,25 +32,29 @@ namespace JyxRemasterMod.Patches
         private static readonly FieldInfo MoleStartTimeField = AccessTools.Field(typeof(WhacAMole), "startTime");
         private static readonly FieldInfo MolePointField = AccessTools.Field(typeof(WhacAMole), "point");
         private static readonly FieldInfo MoleItemsField = AccessTools.Field(typeof(WhacAMole), "items");
+        private static readonly FieldInfo MolePojosField = AccessTools.Field(typeof(WhacAMole), "pojos");
 
-        private const string DodgeCanvasName = "JyxMod_TongfuDodgeCanvas";
-        private const string MoleCanvasName = "JyxMod_TongfuMoleCanvas";
+        private const string DodgeHudCanvasName = "JyxMod_TongfuDodgeHud";
+        private const string DodgeModalCanvasName = "JyxMod_TongfuDodgeModal";
+        private const string MoleHudCanvasName = "JyxMod_TongfuMoleHud";
+        private const string MoleModalCanvasName = "JyxMod_TongfuMoleModal";
 
         private static readonly Color GoldTierFill = new Color(0.722f, 0.514f, 0.165f, 0.98f);
 
-        // Cached Dodge UI refs
-        private static GameObject _dodgeCanvas;
-        private static GameObject _dodgePreviewCard;
-        private static Text _dodgePreviewFoot;
+        // Dodge state & refs
+        private static GameObject _dodgeHudCanvas;
+        private static GameObject _dodgeModalCanvas;
         private static Text _dodgeTimerText;
         private static Text _dodgeTierStatusText;
         private static RectTransform _dodgeBarFill;
         private static float _dodgeBarWidth;
-        private static Text[] _dodgeTierRowTexts;
-        private static bool _dodgeLastRunning;
+        private static bool _dodgeBriefingOpen;
+        private static bool _dodgeFinished;
+        private static float _dodgeFinalElapsed;
 
-        // Cached WhacAMole UI refs
-        private static GameObject _moleCanvas;
+        // WhacAMole state & refs
+        private static GameObject _moleHudCanvas;
+        private static GameObject _moleModalCanvas;
         private static Text _moleTimerText;
         private static Text _moleScoreText;
         private static RectTransform _moleBarFill;
@@ -53,6 +62,8 @@ namespace JyxRemasterMod.Patches
         private static Text _moleLootListText;
         private static Text _moleProgressText;
         private static string _moleLastTfkz;
+        private static bool _moleBriefingOpen;
+        private static float _moleOpenedAtTime;
 
         private static Font ResolveGameFont(GameObject dialogPanel)
         {
@@ -78,12 +89,12 @@ namespace JyxRemasterMod.Patches
             return RuntimeData.Instance.KeyValues.TryGetValue("_tfkz", out val) ? val : string.Empty;
         }
 
-        private static GameObject CreateOverlayCanvas(string name)
+        private static GameObject CreateOverlayCanvas(string name, int sortOrder, bool interactive)
         {
             GameObject go = new GameObject(name);
             Canvas canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 120;
+            canvas.sortingOrder = sortOrder;
 
             CanvasScaler scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -91,8 +102,13 @@ namespace JyxRemasterMod.Patches
             scaler.matchWidthOrHeight = 0.5f;
 
             CanvasGroup cg = go.AddComponent<CanvasGroup>();
-            cg.interactable = false;
-            cg.blocksRaycasts = false;
+            cg.interactable = interactive;
+            cg.blocksRaycasts = interactive;
+
+            if (interactive)
+            {
+                go.AddComponent<GraphicRaycaster>();
+            }
 
             return go;
         }
@@ -127,6 +143,7 @@ namespace JyxRemasterMod.Patches
             t.alignment = align;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.lineSpacing = 1.18f;
             t.text = value ?? string.Empty;
             return t;
         }
@@ -138,6 +155,22 @@ namespace JyxRemasterMod.Patches
             AddSolidImage(mid, innerBorder);
             RectTransform fill = CreateRect("BgFill", mid, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-2f, -2f));
             AddSolidImage(fill, bg);
+        }
+
+        private static Button CreateActionButton(RectTransform parent, Font font, string label, Vector2 pos, Vector2 size, Color bgColor, UnityEngine.Events.UnityAction onClick)
+        {
+            RectTransform btnRt = CreateRect("ActionBtn", parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), pos, size);
+            Image bg = AddSolidImage(btnRt, bgColor);
+            Button btn = btnRt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = bg;
+            if (onClick != null)
+            {
+                btn.onClick.AddListener(onClick);
+            }
+
+            RectTransform txtRt = CreateRect("Label", btnRt, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            AddText(txtRt, font, 17, ModTheme.IvoryText, TextAnchor.MiddleCenter, label);
+            return btn;
         }
 
         // =====================================================================
@@ -154,8 +187,34 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
+            _dodgeFinished = false;
+            _dodgeFinalElapsed = 0f;
+            _dodgeBriefingOpen = true;
             EnsureDodgeUi(__instance);
-            RefreshDodgePreview();
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(DodgeUI), "StartClick")]
+        private static bool DodgeStartClickPrefix()
+        {
+            // First click closes the briefing modal; second click starts the run.
+            if (_dodgeBriefingOpen)
+            {
+                CloseDodgeBriefing();
+                return false;
+            }
+            return true;
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(DodgeUI), "GameOver")]
+        private static void DodgeGameOverPrefix()
+        {
+            if (_dodgeFinished) return;
+            float startTime = DodgeStartTimeField != null ? (float)DodgeStartTimeField.GetValue(null) : Time.time;
+            _dodgeFinalElapsed = Mathf.Max(0f, Time.time - startTime);
+            _dodgeFinished = true;
+            UpdateDodgeHud(_dodgeFinalElapsed, true);
         }
 
         [HarmonyPostfix]
@@ -169,19 +228,23 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
-            if (_dodgeCanvas == null)
+            if (_dodgeHudCanvas == null)
             {
                 EnsureDodgeUi(__instance);
-                RefreshDodgePreview();
+            }
+
+            if (_dodgeFinished)
+            {
+                UpdateDodgeHud(_dodgeFinalElapsed, true);
+                return;
+            }
+
+            if (_dodgeBriefingOpen)
+            {
+                return;
             }
 
             bool isRunning = DodgeFlagField != null && (bool)DodgeFlagField.GetValue(__instance);
-            if (_dodgePreviewCard != null && isRunning != _dodgeLastRunning)
-            {
-                _dodgePreviewCard.SetActive(!isRunning);
-                _dodgeLastRunning = isRunning;
-            }
-
             if (!isRunning)
             {
                 return;
@@ -189,25 +252,34 @@ namespace JyxRemasterMod.Patches
 
             float startTime = DodgeStartTimeField != null ? (float)DodgeStartTimeField.GetValue(null) : Time.time;
             float elapsed = Mathf.Max(0f, Time.time - startTime);
-            UpdateDodgeHud(elapsed);
+            UpdateDodgeHud(elapsed, false);
+        }
+
+        private static void CloseDodgeBriefing()
+        {
+            _dodgeBriefingOpen = false;
+            if (_dodgeModalCanvas != null)
+            {
+                _dodgeModalCanvas.SetActive(false);
+            }
+            if (_dodgeTierStatusText != null)
+            {
+                _dodgeTierStatusText.text = "点击画面开始轻功修炼  |  5秒起有奖";
+            }
         }
 
         private static void EnsureDodgeUi(DodgeUI instance)
         {
-            if (_dodgeCanvas != null)
-            {
-                UnityEngine.Object.Destroy(_dodgeCanvas);
-                _dodgeCanvas = null;
-            }
+            if (_dodgeHudCanvas != null) UnityEngine.Object.Destroy(_dodgeHudCanvas);
+            if (_dodgeModalCanvas != null) UnityEngine.Object.Destroy(_dodgeModalCanvas);
 
             Font font = ResolveGameFont(instance.dialogPanel);
-            _dodgeCanvas = CreateOverlayCanvas(DodgeCanvasName);
-            _dodgeLastRunning = false;
 
-            // --- Top Woodblock Timer + Scale Bar (720 x 78) ---
+            // --- Top Woodblock Timer + Scale Bar ---
+            _dodgeHudCanvas = CreateOverlayCanvas(DodgeHudCanvasName, 120, false);
             RectTransform hud = CreateRect(
                 "DodgeTopHud",
-                _dodgeCanvas.transform,
+                _dodgeHudCanvas.transform,
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
@@ -215,13 +287,12 @@ namespace JyxRemasterMod.Patches
                 new Vector2(740f, 80f));
             AddBorderedPanel(hud, ModTheme.ChromeInk, ModTheme.BronzeOuter, ModTheme.GoldInner);
 
-            RectTransform timerRt = CreateRect("TimerText", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -8f), new Vector2(150f, 32f));
+            RectTransform timerRt = CreateRect("TimerText", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -8f), new Vector2(180f, 32f));
             _dodgeTimerText = AddText(timerRt, font, 22, ModTheme.IvoryText, TextAnchor.MiddleLeft, "0.0 秒");
 
-            RectTransform statusRt = CreateRect("StatusText", hud, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -8f), new Vector2(-175f, 32f));
-            _dodgeTierStatusText = AddText(statusRt, font, 15, ModTheme.ParchmentMutedText, TextAnchor.MiddleRight, "点击开始轻功修炼  |  5秒起有奖");
+            RectTransform statusRt = CreateRect("StatusText", hud, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -8f), new Vector2(-200f, 32f));
+            _dodgeTierStatusText = AddText(statusRt, font, 15, ModTheme.ParchmentMutedText, TextAnchor.MiddleRight, "请先查看奖励说明");
 
-            // Segmented scale track
             _dodgeBarWidth = 700f;
             RectTransform track = CreateRect("ScaleTrack", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(_dodgeBarWidth, 14f));
             AddSolidImage(track, ModTheme.TrackBackground);
@@ -229,7 +300,6 @@ namespace JyxRemasterMod.Patches
             _dodgeBarFill = CreateRect("ScaleFill", track, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(0f, 0f));
             AddSolidImage(_dodgeBarFill, ModTheme.CeladonAction);
 
-            // Tick marks at 5 / 10 / 14 / 17 / 20 / 23s
             for (int i = 0; i < TongfuMinigameLogic.DodgeScaleTicks.Length; i++)
             {
                 int sec = TongfuMinigameLogic.DodgeScaleTicks[i];
@@ -241,68 +311,87 @@ namespace JyxRemasterMod.Patches
                 AddText(lbl, font, 12, ModTheme.ParchmentMutedText, TextAnchor.MiddleCenter, sec + "s");
             }
 
-            // --- Idle-only Pre-Start Xuan-Paper Reward Card (Right-bottom corner, non-blocking) ---
-            RectTransform card = CreateRect(
-                "DodgePreviewCard",
-                _dodgeCanvas.transform,
-                new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f),
-                new Vector2(0f, 18f),
-                new Vector2(740f, 214f));
-            AddBorderedPanel(card, ModTheme.XuanPaper, ModTheme.BronzeOuter, ModTheme.GoldInner);
-            _dodgePreviewCard = card.gameObject;
+            // --- Full Centered Briefing Modal (zero overlap, click to close -> click again to start) ---
+            _dodgeModalCanvas = CreateOverlayCanvas(DodgeModalCanvasName, 140, true);
+            RectTransform scrimRt = CreateRect("Scrim", _dodgeModalCanvas.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            Image scrimImg = AddSolidImage(scrimRt, new Color(0.08f, 0.06f, 0.04f, 0.72f));
+            Button scrimBtn = scrimRt.gameObject.AddComponent<Button>();
+            scrimBtn.targetGraphic = scrimImg;
+            scrimBtn.onClick.AddListener(CloseDodgeBriefing);
 
-            RectTransform headRt = CreateRect("CardHeader", card, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(-32f, 26f));
-            AddText(headRt, font, 16, ModTheme.CinnabarHeading, TextAnchor.MiddleLeft, "同福客栈・轻功奖励一览（开始后自动隐藏）");
+            RectTransform modal = CreateRect("DodgeBriefingCard", _dodgeModalCanvas.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 540f));
+            AddBorderedPanel(modal, ModTheme.XuanPaper, ModTheme.BronzeOuter, ModTheme.GoldInner);
 
-            _dodgeTierRowTexts = new Text[TongfuMinigameLogic.DodgeTiers.Length];
-            for (int i = 0; i < TongfuMinigameLogic.DodgeTiers.Length; i++)
-            {
-                RectTransform rowRt = CreateRect("TierRow_" + i, card, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f - i * 24f), new Vector2(-32f, 22f));
-                _dodgeTierRowTexts[i] = AddText(rowRt, font, 13, ModTheme.InkTextPrimary, TextAnchor.MiddleLeft, string.Empty);
-            }
+            RectTransform titleRt = CreateRect("Title", modal, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(-56f, 34f));
+            AddText(titleRt, font, 23, ModTheme.CinnabarHeading, TextAnchor.MiddleLeft, "同福客栈 · 轻功奖励一览（佟湘玉）");
 
-            RectTransform bodyDiv = CreateRect("CardDiv", card, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(-32f, 1f));
-            AddSolidImage(bodyDiv, ModTheme.BronzeOuter);
+            RectTransform subRt = CreateRect("Subtitle", modal, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(-56f, 22f));
+            AddText(subRt, font, 14, ModTheme.InkTextSecondary, TextAnchor.MiddleLeft, "规则：拖动主角头像躲避四周头像，按坚持秒数随机获得对应档位 1 件奖励；“限定”每存档仅出 1 次。");
 
-            RectTransform footRt = CreateRect("CardFooter", card, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(-32f, 20f));
-            _dodgePreviewFoot = AddText(footRt, font, 12, ModTheme.InkTextSecondary, TextAnchor.MiddleLeft, string.Empty);
-        }
+            RectTransform topDiv = CreateRect("TopDiv", modal, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(-56f, 2f));
+            AddSolidImage(topDiv, ModTheme.BronzeOuter);
 
-        private static void RefreshDodgePreview()
-        {
-            if (_dodgeTierRowTexts == null) return;
+            // Explicit generous row heights so 14-16s (10 manuals) never overlaps neighbors
             HashSet<string> acquired = TongfuMinigameLogic.ParseAcquiredUniqueItems(GetCurrentTfkz());
-
+            float[] rowHeights = { 34f, 46f, 84f, 42f, 42f, 42f };
+            float curY = -100f;
             for (int i = 0; i < TongfuMinigameLogic.DodgeTiers.Length; i++)
             {
                 DodgeRewardTier tier = TongfuMinigameLogic.DodgeTiers[i];
+                float h = i < rowHeights.Length ? rowHeights[i] : 44f;
+
+                RectTransform rowBg = CreateRect("RowBg_" + i, modal, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, curY), new Vector2(-56f, h));
+                AddSolidImage(rowBg, (i % 2 == 0) ? new Color(0.84f, 0.78f, 0.67f, 0.52f) : new Color(0.90f, 0.85f, 0.75f, 0.35f));
+
+                RectTransform labelRt = CreateRect("TierLabel", rowBg, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(106f, -8f));
+                AddText(labelRt, font, 16, ModTheme.CinnabarHeading, TextAnchor.MiddleLeft, "【" + tier.Label + "】");
+
+                RectTransform itemsRt = CreateRect("TierItems", rowBg, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f), new Vector2(126f, 0f), new Vector2(-140f, -8f));
                 string summary = TongfuMinigameLogic.FormatDodgeTierItemsSummary(tier, acquired);
-                _dodgeTierRowTexts[i].text = string.Format("【{0}】  {1}", tier.Label, summary);
+                AddText(itemsRt, font, 15, ModTheme.InkTextPrimary, TextAnchor.MiddleLeft, summary);
+
+                curY -= (h + 6f);
             }
 
-            if (_dodgePreviewFoot != null && RuntimeData.Instance != null && RuntimeData.Instance.Team != null && RuntimeData.Instance.Team.Count > 0)
+            RectTransform botDiv = CreateRect("BotDiv", modal, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 108f), new Vector2(-56f, 1f));
+            AddSolidImage(botDiv, ModTheme.BronzeOuter);
+
+            string footText = "每次冷却：游戏内 30 天";
+            if (RuntimeData.Instance != null && RuntimeData.Instance.Team != null && RuntimeData.Instance.Team.Count > 0)
             {
                 Role hero = RuntimeData.Instance.Team[0];
-                int curShenfa = hero.shenfa;
                 int cap = CommonSettings.SMALLGAME_MAX_ATTRIBUTE;
-                int dp = RuntimeData.Instance.DodgePoint;
-                _dodgePreviewFoot.text = curShenfa >= cap
-                    ? string.Format("当前身法：{0}（已达小游戏上限 {1}）  ·  每次冷却 30 天", curShenfa, cap)
-                    : string.Format("当前身法：{0} / {1}  ·  轻功心得：{2} / {3}（满后身法+5）  ·  每次冷却 30 天", curShenfa, cap, dp, curShenfa);
+                footText = hero.shenfa >= cap
+                    ? string.Format("当前身法：{0}（已达小游戏上限 {1}）  ·  每次冷却 30 天", hero.shenfa, cap)
+                    : string.Format("当前身法：{0} / {1}  ·  轻功心得：{2} / {3}（满后身法+5）  ·  每次冷却 30 天", hero.shenfa, cap, RuntimeData.Instance.DodgePoint, hero.shenfa);
             }
+            RectTransform footRt = CreateRect("Footer", modal, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 76f), new Vector2(-56f, 24f));
+            AddText(footRt, font, 14, ModTheme.InkTextSecondary, TextAnchor.MiddleCenter, footText);
+
+            CreateActionButton(modal, font, "已知晓（返回画面后，再点击一次开始）", new Vector2(0f, 22f), new Vector2(360f, 44f), ModTheme.CinnabarSeal, CloseDodgeBriefing);
+            _dodgeModalCanvas.SetActive(_dodgeBriefingOpen);
         }
 
-        private static void UpdateDodgeHud(float elapsed)
+        private static void UpdateDodgeHud(float elapsed, bool frozen)
         {
             if (_dodgeTimerText != null)
             {
-                _dodgeTimerText.text = string.Format("{0:0.0} 秒", elapsed);
+                _dodgeTimerText.text = frozen
+                    ? string.Format("最终 {0:0.0} 秒", elapsed)
+                    : string.Format("{0:0.0} 秒", elapsed);
             }
             if (_dodgeTierStatusText != null)
             {
-                _dodgeTierStatusText.text = TongfuMinigameLogic.FormatDodgeTierStatus(elapsed);
+                if (frozen)
+                {
+                    int idx = TongfuMinigameLogic.GetDodgeTierIndex(elapsed);
+                    string tierName = idx < 0 ? "未入档（不足5秒）" : TongfuMinigameLogic.DodgeTiers[idx].Label;
+                    _dodgeTierStatusText.text = string.Format("已结束  |  结算档位：【{0}】", tierName);
+                }
+                else
+                {
+                    _dodgeTierStatusText.text = TongfuMinigameLogic.FormatDodgeTierStatus(elapsed);
+                }
             }
             if (_dodgeBarFill != null)
             {
@@ -331,20 +420,42 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
+            _moleBriefingOpen = true;
+            _moleOpenedAtTime = Time.time;
             EnsureMoleUi(__instance);
             RefreshMoleLootStrip();
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(WhacAMole), "Update")]
+        private static bool MoleUpdatePrefix(WhacAMole __instance)
+        {
+            if (__instance == null || !Plugin.OverrideConfig.EnableTongfuMinigameUi.Value)
+            {
+                return true;
+            }
+
+            // Pause countdown & mole spawning while briefing card is open
+            if (_moleBriefingOpen)
+            {
+                return false;
+            }
+
+            return true;
         }
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(WhacAMole), "Update")]
         private static void MoleUpdatePostfix(WhacAMole __instance)
         {
-            if (__instance == null || !Plugin.OverrideConfig.EnableTongfuMinigameUi.Value)
+            if (__instance == null
+                || !Plugin.OverrideConfig.EnableTongfuMinigameUi.Value
+                || _moleBriefingOpen)
             {
                 return;
             }
 
-            if (_moleCanvas == null)
+            if (_moleHudCanvas == null)
             {
                 EnsureMoleUi(__instance);
                 RefreshMoleLootStrip();
@@ -395,22 +506,56 @@ namespace JyxRemasterMod.Patches
             }
         }
 
-        private static void EnsureMoleUi(WhacAMole instance)
+        private static void StartMoleAfterBriefing(WhacAMole instance)
         {
-            if (_moleCanvas != null)
+            if (!_moleBriefingOpen) return;
+            float pausedDuration = Mathf.Max(0f, Time.time - _moleOpenedAtTime);
+            _moleBriefingOpen = false;
+
+            if (_moleModalCanvas != null)
             {
-                UnityEngine.Object.Destroy(_moleCanvas);
-                _moleCanvas = null;
+                _moleModalCanvas.SetActive(false);
             }
 
+            if (instance != null && MoleStartTimeField != null)
+            {
+                MoleStartTimeField.SetValue(instance, Time.time);
+
+                // Shift each MolePojo.activeTime by pausedDuration so spawning begins naturally
+                if (MolePojosField != null)
+                {
+                    IDictionary pojos = MolePojosField.GetValue(instance) as IDictionary;
+                    if (pojos != null)
+                    {
+                        foreach (DictionaryEntry entry in pojos)
+                        {
+                            object pojo = entry.Value;
+                            if (pojo == null) continue;
+                            FieldInfo atField = AccessTools.Field(pojo.GetType(), "activeTime");
+                            if (atField != null)
+                            {
+                                float cur = (float)atField.GetValue(pojo);
+                                atField.SetValue(pojo, cur + pausedDuration);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void EnsureMoleUi(WhacAMole instance)
+        {
+            if (_moleHudCanvas != null) UnityEngine.Object.Destroy(_moleHudCanvas);
+            if (_moleModalCanvas != null) UnityEngine.Object.Destroy(_moleModalCanvas);
+
             Font font = ResolveGameFont(instance.dialogPanel);
-            _moleCanvas = CreateOverlayCanvas(MoleCanvasName);
             _moleLastTfkz = null;
 
-            // --- Top Woodblock Countdown Timer + Scale Bar (exact same grammar as Dodge) ---
+            // --- Top Woodblock Countdown Timer + Scale Bar ---
+            _moleHudCanvas = CreateOverlayCanvas(MoleHudCanvasName, 120, false);
             RectTransform hud = CreateRect(
                 "MoleTopHud",
-                _moleCanvas.transform,
+                _moleHudCanvas.transform,
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
@@ -418,11 +563,11 @@ namespace JyxRemasterMod.Patches
                 new Vector2(740f, 80f));
             AddBorderedPanel(hud, ModTheme.ChromeInk, ModTheme.BronzeOuter, ModTheme.GoldInner);
 
-            RectTransform timerRt = CreateRect("TimerText", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -8f), new Vector2(170f, 32f));
+            RectTransform timerRt = CreateRect("TimerText", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -8f), new Vector2(180f, 32f));
             _moleTimerText = AddText(timerRt, font, 22, ModTheme.IvoryText, TextAnchor.MiddleLeft, "剩余 30.0 秒");
 
-            RectTransform scoreRt = CreateRect("ScoreText", hud, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -8f), new Vector2(-190f, 32f));
-            _moleScoreText = AddText(scoreRt, font, 14, ModTheme.ParchmentMutedText, TextAnchor.MiddleRight, "积分：0  |  本次获得：0 件");
+            RectTransform scoreRt = CreateRect("ScoreText", hud, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -8f), new Vector2(-200f, 32f));
+            _moleScoreText = AddText(scoreRt, font, 14, ModTheme.ParchmentMutedText, TextAnchor.MiddleRight, "积分：0  |  本次获得：0 件  |  勿点老板娘（-2）");
 
             _moleBarWidth = 700f;
             RectTransform track = CreateRect("ScaleTrack", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(_moleBarWidth, 14f));
@@ -442,22 +587,65 @@ namespace JyxRemasterMod.Patches
                 AddText(lbl, font, 12, ModTheme.ParchmentMutedText, TextAnchor.MiddleCenter, sec + "s");
             }
 
-            // --- Compact Bottom-Left Loot Checklist Strip (never blocks center moles) ---
+            // --- Compact Bottom-Left Loot Checklist Strip (safe left inset = 40px) ---
             RectTransform strip = CreateRect(
                 "MoleLootStrip",
-                _moleCanvas.transform,
+                _moleHudCanvas.transform,
                 new Vector2(0f, 0f),
                 new Vector2(0f, 0f),
                 new Vector2(0f, 0f),
-                new Vector2(18f, 14f),
-                new Vector2(640f, 58f));
+                new Vector2(40f, 16f),
+                new Vector2(680f, 58f));
             AddBorderedPanel(strip, ModTheme.XuanPaper, ModTheme.BronzeOuter, ModTheme.GoldInner);
 
-            RectTransform listRt = CreateRect("LootList", strip, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(-24f, 20f));
+            RectTransform listRt = CreateRect("LootList", strip, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(-36f, 20f));
             _moleLootListText = AddText(listRt, font, 13, ModTheme.CinnabarHeading, TextAnchor.MiddleLeft, string.Empty);
 
-            RectTransform progRt = CreateRect("ProgressText", strip, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(-24f, 18f));
+            RectTransform progRt = CreateRect("ProgressText", strip, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(-36f, 18f));
             _moleProgressText = AddText(progRt, font, 12, ModTheme.InkTextSecondary, TextAnchor.MiddleLeft, string.Empty);
+
+            // --- Centered Briefing Modal (pauses 30s countdown until user clicks Start) ---
+            _moleModalCanvas = CreateOverlayCanvas(MoleModalCanvasName, 140, true);
+            RectTransform scrimRt = CreateRect("Scrim", _moleModalCanvas.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            AddSolidImage(scrimRt, new Color(0.08f, 0.06f, 0.04f, 0.72f));
+
+            RectTransform modal = CreateRect("MoleBriefingCard", _moleModalCanvas.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 380f));
+            AddBorderedPanel(modal, ModTheme.XuanPaper, ModTheme.BronzeOuter, ModTheme.GoldInner);
+
+            RectTransform titleRt = CreateRect("Title", modal, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(-56f, 34f));
+            AddText(titleRt, font, 23, ModTheme.CinnabarHeading, TextAnchor.MiddleLeft, "同福客栈 · 葵花点穴手说明（白展堂）");
+
+            RectTransform topDiv = CreateRect("TopDiv", modal, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -62f), new Vector2(-56f, 2f));
+            AddSolidImage(topDiv, ModTheme.BronzeOuter);
+
+            HashSet<string> acquired = TongfuMinigameLogic.ParseAcquiredUniqueItems(GetCurrentTfkz());
+            string body = string.Format(
+                "玩法规则：限时 30 秒，点击人物积攒臂力心得（勿点老板娘佟湘玉：-2 分）；点击随机出现的道具即可收入囊中。\n\n" +
+                "限定掉落（每存档各 1 次）：{0}\n\n" +
+                "常驻随机掉落（可重复获得）：血刀、大还丹、大蟠桃、冬虫夏草、九转熊蛇丸、生生造化丹",
+                TongfuMinigameLogic.FormatWhacAMoleUniqueChecklist(acquired));
+
+            RectTransform bodyRt = CreateRect("Body", modal, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(-56f, 170f));
+            AddText(bodyRt, font, 16, ModTheme.InkTextPrimary, TextAnchor.UpperLeft, body);
+
+            string footText = "每次冷却：游戏内 30 天";
+            if (RuntimeData.Instance != null && RuntimeData.Instance.Team != null && RuntimeData.Instance.Team.Count > 0)
+            {
+                Role hero = RuntimeData.Instance.Team[0];
+                int cap = CommonSettings.SMALLGAME_MAX_ATTRIBUTE;
+                footText = hero.bili >= cap
+                    ? string.Format("当前臂力：{0}（已达小游戏上限 {1}）  ·  每次冷却 30 天", hero.bili, cap)
+                    : string.Format("当前臂力：{0} / {1}  ·  臂力心得：{2} / {3}（满后臂力+5）  ·  每次冷却 30 天", hero.bili, cap, RuntimeData.Instance.biliPoint, hero.bili);
+            }
+            RectTransform footRt = CreateRect("Footer", modal, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 78f), new Vector2(-56f, 24f));
+            AddText(footRt, font, 14, ModTheme.InkTextSecondary, TextAnchor.MiddleCenter, footText);
+
+            WhacAMole captured = instance;
+            CreateActionButton(modal, font, "开始点穴修炼（点击后开始 30 秒倒计时）", new Vector2(0f, 22f), new Vector2(390f, 44f), ModTheme.CinnabarSeal, delegate
+            {
+                StartMoleAfterBriefing(captured);
+            });
+            _moleModalCanvas.SetActive(_moleBriefingOpen);
         }
 
         private static void RefreshMoleLootStrip()
