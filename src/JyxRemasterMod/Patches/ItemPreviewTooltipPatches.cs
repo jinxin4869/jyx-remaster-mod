@@ -16,8 +16,8 @@ namespace JyxRemasterMod.Patches
     [HarmonyPatch]
     internal static class ItemPreviewTooltipPatches
     {
-        private const float CursorOffsetX = 22f;
-        private const float CursorOffsetY = 18f;
+        private const float CursorOffsetX = 34f;
+        private const float CursorOffsetY = 20f;
         private const float EdgePadding = 12f;
         private const float InnerPadX = 16f;
         private const float InnerPadY = 16f;
@@ -37,22 +37,14 @@ namespace JyxRemasterMod.Patches
             RectTransform parentRt = rt.parent as RectTransform;
             if (parentRt == null) return;
 
-            // Always render above sibling buttons (e.g. Confirm / Retry)
+            // Always render above sibling buttons and never block hover/clicks on items underneath
             rt.SetAsLastSibling();
+            CanvasGroup cg = __instance.GetComponent<CanvasGroup>();
+            if (cg == null) cg = __instance.gameObject.AddComponent<CanvasGroup>();
+            cg.blocksRaycasts = false;
+            cg.interactable = false;
 
             Canvas canvas = __instance.GetComponentInParent<Canvas>();
-            Camera cam = null;
-            if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
-            {
-                cam = canvas.worldCamera != null ? canvas.worldCamera : Camera.main;
-            }
-
-            Vector2 localCursor;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRt, Input.mousePosition, cam, out localCursor))
-            {
-                return;
-            }
-
             Rect parentRect = parentRt.rect;
             RectTransform canvasRt = canvas != null ? canvas.GetComponent<RectTransform>() : null;
             float availH = parentRect.height;
@@ -144,6 +136,45 @@ namespace JyxRemasterMod.Patches
                     rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, h);
                 }
             }
+
+            RepositionNearCursor(__instance, rt, parentRt, w, h);
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(ItemPreviewPanelUI), "Update")]
+        private static void FollowCursorUpdatePostfix(ItemPreviewPanelUI __instance)
+        {
+            if (__instance == null || !__instance.gameObject.activeInHierarchy) return;
+
+            RectTransform rt = __instance.GetComponent<RectTransform>();
+            if (rt == null) return;
+
+            RectTransform parentRt = rt.parent as RectTransform;
+            if (parentRt == null) return;
+
+            float w = rt.rect.width > 1f ? rt.rect.width : Mathf.Abs(rt.sizeDelta.x);
+            float h = rt.rect.height > 1f ? rt.rect.height : Mathf.Abs(rt.sizeDelta.y);
+            if (w <= 1f || h <= 1f) return;
+
+            RepositionNearCursor(__instance, rt, parentRt, w, h);
+        }
+
+        private static void RepositionNearCursor(ItemPreviewPanelUI instance, RectTransform rt, RectTransform parentRt, float w, float h)
+        {
+            Canvas canvas = instance.GetComponentInParent<Canvas>();
+            Camera cam = null;
+            if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            {
+                cam = canvas.worldCamera != null ? canvas.worldCamera : Camera.main;
+            }
+
+            Vector2 localCursor;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRt, Input.mousePosition, cam, out localCursor))
+            {
+                return;
+            }
+
+            Rect parentRect = parentRt.rect;
 
             float left = localCursor.x + CursorOffsetX;
             if (left + w > parentRect.xMax - EdgePadding)
