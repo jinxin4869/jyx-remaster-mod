@@ -22,6 +22,68 @@ namespace JyxRemasterMod.Patches
             }
         }
 
+        // [v0.9.44 Critical Fix] Vanilla MapUI.SelectItem() handles ItemType.Canzhang by silently calling
+        // RuntimeData.Instance.addItem(item, -1) and returning — it NEVER invokes OnUseItem() and NEVER
+        // raises GlobalData.AddSkillMaxLevel()! Intercept SelectItem directly so clicking any Canzhang
+        // actually upgrades the skill max level, plays audio feedback, shows the new cap, and refreshes the bag.
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MapUI), nameof(MapUI.SelectItem))]
+        private static bool SelectItemCanzhangPrefix(MapUI __instance, ItemInstance item)
+        {
+            if (!Plugin.OverrideConfig.FixCanzhangInventoryUse.Value
+                || __instance == null
+                || item == null
+                || item.Type != ItemType.Canzhang)
+            {
+                return true;
+            }
+
+            string skillName = !string.IsNullOrEmpty(item.CanzhangSkill)
+                ? item.CanzhangSkill
+                : (item.Name != null ? item.Name.Replace("残章", string.Empty) : string.Empty);
+
+            int prevMax = !string.IsNullOrEmpty(skillName) ? GlobalData.GetSkillMaxLevel(skillName) : 0;
+            RuntimeData.Instance.addItem(item, -1);
+
+            if (!string.IsNullOrEmpty(skillName))
+            {
+                int newStored = GlobalData.AddSkillMaxLevel(skillName, 1, string.Empty);
+                int newEffective = GlobalData.GetSkillMaxLevel(skillName);
+
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayEffect("音效.升级");
+                }
+
+                string msg = string.Format(
+                    "已研读【{0}】！《{1}》全存档等级上限永久 +1（Lv.{2} → Lv.{3}）！",
+                    item.Name,
+                    skillName,
+                    prevMax,
+                    newEffective);
+
+                RuntimeData.Instance.AddLog(msg);
+                if (Plugin.Log != null)
+                {
+                    Plugin.Log.LogInfo(string.Format(
+                        "[Progression] SelectItem applied Canzhang '{0}' -> stored={1}, effective={2} (was {3})",
+                        skillName,
+                        newStored,
+                        newEffective,
+                        prevMax));
+                }
+
+                if (__instance.itemMenu != null)
+                {
+                    __instance.itemMenu.Hide();
+                }
+
+                __instance.ShowDialog("主角", msg, null);
+            }
+
+            return false;
+        }
+
         // Track item count before OnUseItem so we can verify whether a Canzhang scroll was actually consumed
         [HarmonyPrefix]
         [HarmonyPatch(typeof(MapUI), nameof(MapUI.OnUseItem))]
