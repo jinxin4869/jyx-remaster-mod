@@ -86,6 +86,9 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableTianguanGuaranteedToken { get; }
         public ConfigEntry<bool> TianguanGrantAllUnownedTokens { get; }
         public ConfigEntry<bool> EnableCumulativeTrialRoleRewards { get; }
+        public ConfigEntry<int> SaveSlotCount { get; }
+        public ConfigEntry<bool> EnablePortableGlobalDataBackup { get; }
+        public ConfigEntry<bool> EnableV1005BugFixes { get; }
 
         public string ModRootPath { get; }
 
@@ -514,6 +517,24 @@ namespace JyxRemasterMod.Core
                 "EnableUnderperformerSkillRebalance",
                 true,
                 "[Balance] Gently tune 7 audited severe underperformer vanilla skills (南山刀法, 雁行刀, 燃木刀法+绝技, 鸳鸯刀法+奥义, 如来千手法, 天山剑法, 药王神掌).");
+
+            SaveSlotCount = config.Bind(
+                "QualityOfLife",
+                "SaveSlotCount",
+                24,
+                "[Save] Number of manual save slots shown in Save/Load UI (range 6..50; vanilla = 6).");
+
+            EnablePortableGlobalDataBackup = config.Bind(
+                "QualityOfLife",
+                "EnablePortableGlobalDataBackup",
+                true,
+                "[Save] Automatically mirror GlobalData (achievements, skill max levels, stats) to Save/global_backup.xml and auto-merge on startup for effortless cross-PC migration.");
+
+            EnableV1005BugFixes = config.Bind(
+                "BugFixes",
+                "EnableV1005BugFixes",
+                true,
+                "[Parity] Port official v1.0.0.5 fixes into v1.0.0.4: Role.InitBind RefreshUniquSkills() and BigMap sprite refresh.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

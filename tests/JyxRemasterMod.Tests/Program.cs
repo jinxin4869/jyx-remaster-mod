@@ -51,6 +51,8 @@ namespace JyxRemasterMod.Tests
             Run("BattleSpriteRectMath maps trimmed textureRect, pivot offset, and PPU onto 2x HD atlas with zero drift", TestBattleSpriteRectMath);
             Run("PortraitVariantCatalog groups multi-variant heads and resolves selected variant paths cleanly", TestPortraitVariantGroupingAndResolution);
             Run("PortraitVariantCatalog serializes and parses per-character variant selections cleanly", TestPortraitVariantPersistenceAndCycling);
+            Run("GlobalDataMergeLogic clamps save slot counts cleanly (6..50)", TestSaveSlotClamping);
+            Run("GlobalDataMergeLogic unions nicks and takes max skill levels / round counters without downgrading", TestGlobalDataUnionAndMaxMerge);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -680,6 +682,63 @@ namespace JyxRemasterMod.Tests
             Dictionary<string, int> parsed = PortraitVariantCatalog.ParseSelections(text);
             Assert(!parsed.ContainsKey("mod_xuanli"), "Default index 0 should be omitted from persisted text");
             Assert(parsed["mod_yaoji"] == 1 && parsed["mod_lengwuqing"] == 2, "Non-default selections must round-trip cleanly");
+        }
+
+        private static void TestSaveSlotClamping()
+        {
+            Assert(GlobalDataMergeLogic.ClampSaveSlotCount(2) == 6, "Below min must clamp to 6");
+            Assert(GlobalDataMergeLogic.ClampSaveSlotCount(24) == 24, "Valid default 24 must stay 24");
+            Assert(GlobalDataMergeLogic.ClampSaveSlotCount(99) == 50, "Above max must clamp to 50");
+        }
+
+        private static void TestGlobalDataUnionAndMaxMerge()
+        {
+            List<string> nicks = new List<string> { "初出茅庐" };
+            Dictionary<string, string> kvs = new Dictionary<string, string>
+            {
+                { "max_round", "2" },
+                { "end_count", "5" },
+                { "custom_flag", "live" }
+            };
+            Dictionary<string, int> skills = new Dictionary<string, int>
+            {
+                { "九阴神功", 14 },
+                { "野球拳", 20 }
+            };
+
+            string[] backupNicks = { "初出茅庐", "独孤求败", "无量逍遥" };
+            Dictionary<string, string> backupKvs = new Dictionary<string, string>
+            {
+                { "max_round", "12" },
+                { "end_count", "3" },
+                { "custom_flag", "backup" },
+                { "yuanbao", "50" }
+            };
+            Dictionary<string, int> backupSkills = new Dictionary<string, int>
+            {
+                { "九阴神功", 20 },
+                { "野球拳", 18 },
+                { "龙象般若功", 25 }
+            };
+
+            bool changed = GlobalDataMergeLogic.MergeGlobalData(
+                nicks, kvs, skills,
+                backupNicks, backupKvs, backupSkills);
+
+            Assert(changed, "Merge should report changes");
+            Assert(nicks.Count == 3 && nicks.Contains("独孤求败") && nicks.Contains("无量逍遥"), "Nicks must union without duplicates");
+            Assert(skills["九阴神功"] == 20, "Higher backup skill max must upgrade live skill max");
+            Assert(skills["野球拳"] == 20, "Lower backup skill max must never downgrade live skill max");
+            Assert(skills["龙象般若功"] == 20, "Incoming skill max must clamp at 20");
+            Assert(kvs["max_round"] == "12", "Higher monotonic counter max_round must upgrade");
+            Assert(kvs["end_count"] == "5", "Lower monotonic counter end_count must never downgrade");
+            Assert(kvs["custom_flag"] == "live", "Existing non-counter key must not be overwritten");
+            Assert(kvs["yuanbao"] == "50", "Missing key from backup must be restored");
+
+            bool secondRun = GlobalDataMergeLogic.MergeGlobalData(
+                nicks, kvs, skills,
+                backupNicks, backupKvs, backupSkills);
+            Assert(!secondRun, "Idempotent second merge must report no changes");
         }
     }
 }
