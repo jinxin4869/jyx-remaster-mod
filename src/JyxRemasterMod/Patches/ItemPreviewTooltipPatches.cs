@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HarmonyLib;
+using JyGame;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -222,6 +223,42 @@ namespace JyxRemasterMod.Patches
             float ppu = Mathf.Max(1f, txt.pixelsPerUnit);
             float genH = txt.cachedTextGeneratorForLayout.GetPreferredHeight(content, settings) / ppu;
             return Mathf.Max(genH, txt.preferredHeight);
+        }
+
+        // Prevent vanilla SuggestPanelUI (map location hover box) from staying stuck over Role/Team/Item/System modals
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(SuggestPanelUI), nameof(SuggestPanelUI.Show))]
+        private static void HideSuggestIfModalOpenOnShowPostfix(SuggestPanelUI __instance)
+        {
+            HideSuggestIfModalOpen(__instance);
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(SuggestPanelUI), "Update")]
+        private static void HideSuggestIfModalOpenUpdatePostfix(SuggestPanelUI __instance)
+        {
+            HideSuggestIfModalOpen(__instance);
+        }
+
+        private static void HideSuggestIfModalOpen(SuggestPanelUI panel)
+        {
+            if (panel == null || !panel.gameObject.activeInHierarchy) return;
+            MapUI mapUI = RuntimeData.Instance != null ? RuntimeData.Instance.mapUI : null;
+            if (mapUI == null) return;
+
+            bool modalOpen = (mapUI.RolePanel != null && mapUI.RolePanel.activeInHierarchy)
+                || (mapUI.TeamPanelObj != null && mapUI.TeamPanelObj.activeInHierarchy)
+                || (mapUI.ItemPanel != null && mapUI.ItemPanel.activeInHierarchy)
+                || (mapUI.SystemPanelObj != null && mapUI.SystemPanelObj.activeInHierarchy)
+                || (mapUI.AchievementPanelObj != null && mapUI.AchievementPanelObj.activeInHierarchy)
+                || (mapUI.DialogPanel != null && mapUI.DialogPanel.activeInHierarchy)
+                || (mapUI.SelectPanel != null && mapUI.SelectPanel.activeInHierarchy)
+                || (mapUI.LogPanel != null && mapUI.LogPanel.activeInHierarchy);
+
+            if (modalOpen)
+            {
+                panel.Hide();
+            }
         }
     }
 }
