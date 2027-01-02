@@ -20,6 +20,7 @@ namespace JyxRemasterMod.Patches
     internal static class WorldMapHudPatches
     {
         private const string MemoTabButtonName = "JyxMod_ButtonJianghubeiwang";
+        private const string MemoTabBadgeName = "JyxMod_MemoCountBadge";
         private const string MemoTabPanelName = "JyxMod_TabJianghuBeiwang";
         private const string MemoBodyName = "JyxMod_MemoTwoColumnBody";
 
@@ -156,31 +157,82 @@ namespace JyxRemasterMod.Patches
                     border.effectDistance = new Vector2(1.5f, -1.5f);
                 }
 
-                GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
-                lblObj.layer = layer;
-                lblObj.transform.SetParent(btnObj.transform, false);
-                RectTransform lrt = lblObj.GetComponent<RectTransform>();
-                lrt.anchorMin = Vector2.zero;
-                lrt.anchorMax = Vector2.one;
-                lrt.offsetMin = new Vector2(6f, 0f);
-                lrt.offsetMax = new Vector2(-6f, 0f);
+                // Use matching brush-calligraphy sprite (ui_tab_jianghubeiwang.png) identically to the 3 vanilla tabs
+                Sprite tabCalligraphy;
+                if (UiSkinService.TryGetSkinSprite("ui_tab_jianghubeiwang", out tabCalligraphy))
+                {
+                    GameObject imgObj = new GameObject("Image", typeof(RectTransform), typeof(Image));
+                    imgObj.layer = layer;
+                    imgObj.transform.SetParent(btnObj.transform, false);
+                    RectTransform irt = imgObj.GetComponent<RectTransform>();
+                    irt.anchorMin = new Vector2(0.5f, 0.5f);
+                    irt.anchorMax = new Vector2(0.5f, 0.5f);
+                    irt.pivot = new Vector2(0.5f, 0.5f);
+                    irt.anchoredPosition = Vector2.zero;
+                    irt.sizeDelta = new Vector2(147f, 38f);
 
-                Text lblTxt = lblObj.GetComponent<Text>();
-                if (uiFont != null) lblTxt.font = uiFont;
-                lblTxt.text = "江湖备忘";
-                lblTxt.fontSize = 22;
-                lblTxt.fontStyle = FontStyle.Bold;
-                lblTxt.alignment = TextAnchor.MiddleCenter;
-                // Warm antique gold matching the calligraphy tone of the 3 vanilla tabs
-                lblTxt.color = new Color(0.95f, 0.77f, 0.44f, 1f);
+                    Image cImg = imgObj.GetComponent<Image>();
+                    cImg.sprite = tabCalligraphy;
+                    cImg.preserveAspect = true;
+                    cImg.color = Color.white;
+                }
+                else
+                {
+                    GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
+                    lblObj.layer = layer;
+                    lblObj.transform.SetParent(btnObj.transform, false);
+                    RectTransform lrt = lblObj.GetComponent<RectTransform>();
+                    lrt.anchorMin = Vector2.zero;
+                    lrt.anchorMax = Vector2.one;
+                    lrt.offsetMin = new Vector2(6f, 0f);
+                    lrt.offsetMax = new Vector2(-6f, 0f);
 
-                Outline lblOutline = lblObj.AddComponent<Outline>();
-                lblOutline.effectColor = new Color(0.10f, 0.05f, 0.02f, 0.95f);
-                lblOutline.effectDistance = new Vector2(1.2f, -1.2f);
+                    Text lblTxt = lblObj.GetComponent<Text>();
+                    if (uiFont != null) lblTxt.font = uiFont;
+                    lblTxt.text = "江湖备忘";
+                    lblTxt.fontSize = 22;
+                    lblTxt.fontStyle = FontStyle.Bold;
+                    lblTxt.alignment = TextAnchor.MiddleCenter;
+                    lblTxt.color = new Color(0.95f, 0.77f, 0.44f, 1f);
 
-                Shadow lblShadow = lblObj.AddComponent<Shadow>();
-                lblShadow.effectColor = new Color(0f, 0f, 0f, 0.75f);
-                lblShadow.effectDistance = new Vector2(1.5f, -1.5f);
+                    Outline lblOutline = lblObj.AddComponent<Outline>();
+                    lblOutline.effectColor = new Color(0.10f, 0.05f, 0.02f, 0.95f);
+                    lblOutline.effectDistance = new Vector2(1.2f, -1.2f);
+                }
+
+                // Compact top-right cinnabar badge for actionable count (hidden when 0)
+                GameObject badgeObj = new GameObject(MemoTabBadgeName, typeof(RectTransform), typeof(Image));
+                badgeObj.layer = layer;
+                badgeObj.transform.SetParent(btnObj.transform, false);
+                RectTransform badgeRt = badgeObj.GetComponent<RectTransform>();
+                badgeRt.anchorMin = new Vector2(1f, 1f);
+                badgeRt.anchorMax = new Vector2(1f, 1f);
+                badgeRt.pivot = new Vector2(0.5f, 0.5f);
+                badgeRt.anchoredPosition = new Vector2(-4f, -4f);
+                badgeRt.sizeDelta = new Vector2(24f, 24f);
+
+                Image badgeImg = badgeObj.GetComponent<Image>();
+                badgeImg.sprite = ModTheme.GetSolidSprite();
+                badgeImg.color = ModTheme.CinnabarSeal;
+                Outline badgeOl = badgeObj.AddComponent<Outline>();
+                badgeOl.effectColor = ModTheme.GoldInner;
+                badgeOl.effectDistance = new Vector2(1.2f, -1.2f);
+
+                GameObject badgeTxtObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+                badgeTxtObj.layer = layer;
+                badgeTxtObj.transform.SetParent(badgeObj.transform, false);
+                RectTransform btrt = badgeTxtObj.GetComponent<RectTransform>();
+                btrt.anchorMin = Vector2.zero;
+                btrt.anchorMax = Vector2.one;
+                btrt.offsetMin = Vector2.zero;
+                btrt.offsetMax = Vector2.zero;
+                Text bTxt = badgeTxtObj.GetComponent<Text>();
+                if (uiFont != null) bTxt.font = uiFont;
+                bTxt.fontSize = 14;
+                bTxt.fontStyle = FontStyle.Bold;
+                bTxt.alignment = TextAnchor.MiddleCenter;
+                bTxt.color = ModTheme.IvoryText;
+                badgeObj.SetActive(false);
 
                 Button btn = btnObj.GetComponent<Button>();
                 btn.targetGraphic = btnImg;
@@ -290,15 +342,24 @@ namespace JyxRemasterMod.Patches
             Transform btnTf = buttonsTf.FindChild(MemoTabButtonName);
             if (btnTf == null) return;
 
-            Transform lblTf = btnTf.FindChild("Label");
-            Text txt = lblTf != null ? lblTf.GetComponent<Text>() : null;
-            if (txt == null) return;
-
             MemoEntry[] entries = BuildCurrentEntries();
             int actionable = WorldMapMemoLogic.CountActionable(entries);
-            txt.text = actionable > 0
-                ? string.Format("江湖备忘 [{0}]", actionable)
-                : "江湖备忘";
+
+            Transform badgeTf = btnTf.FindChild(MemoTabBadgeName);
+            if (badgeTf != null)
+            {
+                badgeTf.gameObject.SetActive(actionable > 0);
+                Text bt = badgeTf.GetComponentInChildren<Text>();
+                if (bt != null) bt.text = actionable.ToString();
+            }
+
+            // Fallback text label (only exists when ui_tab_jianghubeiwang.png is absent)
+            Transform lblTf = btnTf.FindChild("Label");
+            Text txt = lblTf != null ? lblTf.GetComponent<Text>() : null;
+            if (txt != null)
+            {
+                txt.text = "江湖备忘";
+            }
         }
 
         private static void RefreshMemoTabContent(AchievementPanelUI panel, Transform memoPanel)
@@ -578,11 +639,12 @@ namespace JyxRemasterMod.Patches
             bt.fontSize = detailSize;
             bt.color = ModTheme.InkTextSecondary;
             bt.alignment = TextAnchor.UpperLeft;
+            bt.horizontalOverflow = HorizontalWrapMode.Wrap;
             bt.lineSpacing = 1.25f;
             bt.text = string.Format(
                 "周目进度：第 {0} 周目（{1}模式）　周回经验倍率：{2:0.0}x\n"
                 + "武道大会：当前排名 {3}　离线商店权限 {4}\n"
-                + "提示：点击顶部标签可随时切换「江湖历练 / 我的成就 / 武学精通」",
+                + "以上各项进度均随当前存档实时同步",
                 round,
                 modeLabel,
                 expMult,
