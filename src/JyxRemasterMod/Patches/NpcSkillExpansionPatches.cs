@@ -687,7 +687,7 @@ namespace JyxRemasterMod.Patches
 
                 int added = 0;
                 added += EnsureMapSubEventUnit(doc, root, "南少林", "古碑试炼", "刻有南少林洪拳与如来神掌真意的古碑（全门派可挑战）", "头像.扫地僧", "mod_nanshaolin_trial_start", "mod_nanshaolin_trial_win");
-                added += EnsureMapSubEventUnit(doc, root, "少林寺", "古碑试炼（南少林）", "全门派可挑战：胜得小洪拳・大洪拳・如来神掌秘籍", "头像.扫地僧", "mod_nanshaolin_trial_start", "mod_nanshaolin_trial_win");
+                added += EnsureBigMapSubEvent(doc, root, "福建少林寺", "古碑试炼（南少林）", "全门派可挑战：胜得小洪拳・大洪拳・如来神掌秘籍", "头像.扫地僧", "mod_nanshaolin_trial_start", "mod_nanshaolin_trial_win");
                 added += EnsureMapSubEventUnit(doc, root, "少林后山", "达摩洞", "隐约传来炽烈指风，似有高僧在此参悟天竺佛指", "头像.扫地僧", "mod_damo_trial_start", "mod_damo_trial_win");
                 added += EnsureMapSubEventUnit(doc, root, "长安城郊", "无妄道人", "林间盘坐着一位研读《易经》无妄卦的世外高人", "头像.冲虚道长", "mod_wuwang_trial_start", "mod_wuwang_trial_win");
 
