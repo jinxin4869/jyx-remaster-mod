@@ -162,6 +162,9 @@ namespace JyxRemasterMod.Patches
         private static void RepositionNearCursor(ItemPreviewPanelUI instance, RectTransform rt, RectTransform parentRt, float w, float h)
         {
             Canvas canvas = instance.GetComponentInParent<Canvas>();
+            RectTransform spaceRt = (canvas != null ? canvas.GetComponent<RectTransform>() : null) ?? parentRt;
+            if (spaceRt == null) return;
+
             Camera cam = null;
             if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
             {
@@ -169,24 +172,30 @@ namespace JyxRemasterMod.Patches
             }
 
             Vector2 localCursor;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRt, Input.mousePosition, cam, out localCursor))
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(spaceRt, Input.mousePosition, cam, out localCursor))
             {
                 return;
             }
 
-            Rect parentRect = parentRt.rect;
+            // Convert tooltip size from rt local space into spaceRt (Canvas) space
+            float sx = (spaceRt.lossyScale.x > 0.0001f) ? (rt.lossyScale.x / spaceRt.lossyScale.x) : 1f;
+            float sy = (spaceRt.lossyScale.y > 0.0001f) ? (rt.lossyScale.y / spaceRt.lossyScale.y) : 1f;
+            float cw = w * Mathf.Abs(sx);
+            float ch = h * Mathf.Abs(sy);
+
+            Rect bounds = spaceRt.rect;
 
             float left = localCursor.x + CursorOffsetX;
-            if (left + w > parentRect.xMax - EdgePadding)
+            if (left + cw > bounds.xMax - EdgePadding)
             {
-                left = localCursor.x - CursorOffsetX - w;
+                left = localCursor.x - CursorOffsetX - cw;
             }
-            float maxLeft = Mathf.Max(parentRect.xMin + EdgePadding, parentRect.xMax - EdgePadding - w);
-            left = Mathf.Clamp(left, parentRect.xMin + EdgePadding, maxLeft);
+            float maxLeft = Mathf.Max(bounds.xMin + EdgePadding, bounds.xMax - EdgePadding - cw);
+            left = Mathf.Clamp(left, bounds.xMin + EdgePadding, maxLeft);
 
             float top = localCursor.y + CursorOffsetY;
-            float minTop = parentRect.yMin + EdgePadding + h;
-            float maxTop = parentRect.yMax - EdgePadding;
+            float minTop = bounds.yMin + EdgePadding + ch;
+            float maxTop = bounds.yMax - EdgePadding;
             if (minTop <= maxTop)
             {
                 top = Mathf.Clamp(top, minTop, maxTop);
@@ -196,9 +205,10 @@ namespace JyxRemasterMod.Patches
                 top = maxTop;
             }
 
-            float px = left + (w * rt.pivot.x);
-            float py = top - (h * (1f - rt.pivot.y));
-            rt.localPosition = new Vector3(px, py, rt.localPosition.z);
+            float px = left + (cw * rt.pivot.x);
+            float py = top - (ch * (1f - rt.pivot.y));
+            Vector3 worldPos = spaceRt.TransformPoint(new Vector3(px, py, 0f));
+            rt.position = new Vector3(worldPos.x, worldPos.y, rt.position.z);
         }
 
         private static float MeasureTextHeight(Text txt, float innerWidth)
