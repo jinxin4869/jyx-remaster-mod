@@ -161,9 +161,12 @@ namespace JyxRemasterMod.Logic
         public static readonly NewSectNpcHeadSpec[] CustomNpcHeads =
         {
             new NewSectNpcHeadSpec("头像.瑶姬", "Heads/mod_yaoji", "头像.任盈盈"),
-            new NewSectNpcHeadSpec("头像.玄火教主", "Heads/mod_xuanhuojiaozhu", "头像.任我行"),
-            new NewSectNpcHeadSpec("头像.刘雄", "Heads/mod_liuxiong", "头像.胡斐"),
-            new NewSectNpcHeadSpec("头像.六扇门总捕头", "Heads/mod_zongbutou", "头像.左冷禅")
+            new NewSectNpcHeadSpec("头像.玄离", "Heads/mod_xuanli", "头像.任我行"),
+            new NewSectNpcHeadSpec("头像.刘雄", "Heads/mod_liuxiong", "头像.左冷禅"),
+            new NewSectNpcHeadSpec("头像.冷无情", "Heads/mod_lengwuqing", "头像.胡斐"),
+            // Legacy save-compatibility aliases for pre-v0.9.9 saves
+            new NewSectNpcHeadSpec("头像.玄火教主", "Heads/mod_xuanli", "头像.任我行"),
+            new NewSectNpcHeadSpec("头像.六扇门总捕头", "Heads/mod_liuxiong", "头像.左冷禅")
         };
 
         public static readonly NewSectSpec[] NewSects =
@@ -171,7 +174,7 @@ namespace JyxRemasterMod.Logic
             new NewSectSpec(
                 XuanhuoSectName,
                 "刀法（至阳）",
-                "瑶姬、玄火教主",
+                "瑶姬、玄离",
                 "玄火刀法、玄阳离火功",
                 "烈火重伤、高爆破甲",
                 "门派玄火教_入门",
@@ -186,12 +189,12 @@ namespace JyxRemasterMod.Logic
                 "地图.大殿2",
                 "玄火圣使",
                 new[] { "至刚至阳", "刀法增益" },
-                "盘踞南疆烈焰谷的神秘刀道大派，门人以火炼刀、以阳催劲，一刀既出烈焰焚空。\n\n凡拜入玄火教并完成出师试炼者，除尽得【玄火刀法】与【玄阳离火功】真传外，更可获教门专属天赋【至刚至阳】【刀法增益】；外派人士欲窥神功，唯有强闯总坛力克教主与圣女！"),
+                "盘踞南疆烈焰谷的神秘刀道大派，由教主玄离与圣女瑶姬统领，门人以火炼刀、以阳催劲，一刀既出烈焰焚空。\n\n凡拜入玄火教并完成出师试炼者，除尽得【玄火刀法】与【玄阳离火功】真传外，更可获教门专属天赋【至刚至阳】【刀法增益】；外派人士欲窥神功，唯有强闯总坛力克玄离与圣女！"),
 
             new NewSectSpec(
                 LiusanmenSectName,
                 "刀法（至阴）",
-                "刘雄、六扇门总捕头",
+                "冷无情、刘雄",
                 "圆月天刀、五虎断门刀",
                 "直线贯通、高暴追魂",
                 "门派六扇门_入门",
@@ -206,7 +209,7 @@ namespace JyxRemasterMod.Logic
                 "地图.平西王府",
                 "六扇金章",
                 new[] { "追魂", "鬼魅" },
-                "直属朝廷、威震京畿的六扇门总衙，汇聚天下顶尖神捕，专擅刚猛断门与诡谲追魂之刀法。\n\n凡拜入六扇门并通过总捕头考核出师者，除亲授【五虎断门刀】与【圆月天刀】外，更赐金章捕头专属天赋【追魂】【鬼魅】；外派武人若想染指衙门秘籍，只能硬闯总衙连破名捕大阵！")
+                "直属朝廷、威震京畿的六扇门总衙，由总捕头刘雄坐镇、四大神捕之首冷无情执掌缉捕，专擅刚猛断门与诡谲追魂之刀法。\n\n凡拜入六扇门并通过刘雄总捕头考核出师者，除亲授【五虎断门刀】与【圆月天刀】外，更赐金章捕头专属天赋【追魂】【鬼魅】；外派武人若想染指衙门秘籍，只能硬闯总衙连破名捕大阵！")
         };
 
         public static readonly NewSectRoleSpec[] NewSectRoles =
@@ -221,7 +224,7 @@ namespace JyxRemasterMod.Logic
                 new[] { "玄火断玉刀" }),
 
             new NewSectRoleSpec(
-                "玄火教主", "玄火教主", "头像.玄火教主", "xuedaolaozu", 0,
+                "玄离", "玄离", "头像.玄离", "xuedaolaozu", 0,
                 25, 6200, 3500, 110, 95, 105, 100, 95, 85, 125,
                 "至刚至阳#破甲#暴躁#刀法增益",
                 "玄阳离火功", 14,
@@ -229,7 +232,7 @@ namespace JyxRemasterMod.Logic
                 new[] { "玄火断玉刀", "霸刀玄甲" }),
 
             new NewSectRoleSpec(
-                "玄火护法", "玄火护法", "头像.玄火教主", "dadaoke", 0,
+                "玄火护法", "玄火护法", "头像.玄离", "dadaoke", 0,
                 20, 3800, 2200, 90, 80, 85, 85, 75, 70, 100,
                 "破甲#斗魂",
                 "玄阳离火功", 10,
@@ -238,7 +241,7 @@ namespace JyxRemasterMod.Logic
 
             // 六扇门 NPCs
             new NewSectRoleSpec(
-                "刘雄", "刘雄", "头像.刘雄", "dadaoke", 0,
+                "冷无情", "冷无情", "头像.冷无情", "dadaoke", 0,
                 17, 2800, 2000, 80, 92, 78, 82, 85, 78, 100,
                 "追魂#刀法增益",
                 "基本内功", 15,
@@ -246,7 +249,7 @@ namespace JyxRemasterMod.Logic
                 new[] { "圆月弯刀" }),
 
             new NewSectRoleSpec(
-                "六扇门总捕头", "六扇门总捕头", "头像.六扇门总捕头", "dadaoke", 0,
+                "刘雄", "刘雄", "头像.刘雄", "dadaoke", 0,
                 25, 6400, 3600, 105, 110, 98, 105, 95, 90, 128,
                 "追魂#鬼魅#锐眼#刀法增益",
                 "血海魔功", 12,
@@ -254,7 +257,7 @@ namespace JyxRemasterMod.Logic
                 new[] { "圆月弯刀", "刀皇玉佩" }),
 
             new NewSectRoleSpec(
-                "六扇门神捕", "六扇门神捕", "头像.刘雄", "dadaoke", 0,
+                "六扇门神捕", "六扇门神捕", "头像.冷无情", "dadaoke", 0,
                 20, 3900, 2200, 88, 95, 82, 85, 78, 72, 102,
                 "追魂#锐眼",
                 "基本内功", 14,

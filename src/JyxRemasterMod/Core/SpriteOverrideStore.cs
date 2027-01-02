@@ -43,6 +43,22 @@ namespace JyxRemasterMod.Core
                 || normalizedKey.StartsWith("CGs/", StringComparison.OrdinalIgnoreCase);
         }
 
+        public void InvalidateKey(string relativePathWithoutExt)
+        {
+            if (string.IsNullOrEmpty(relativePathWithoutExt))
+            {
+                return;
+            }
+
+            string normalizedKey = relativePathWithoutExt.Replace('\\', '/').TrimStart('/');
+            _cache.Remove(normalizedKey);
+            _missingKeys.Remove(normalizedKey);
+            if (IsLargeBackgroundKey(normalizedKey))
+            {
+                _largeTextureLru.Remove(normalizedKey);
+            }
+        }
+
         public bool TryGetSprite(string relativePathWithoutExt, out Sprite sprite)
         {
             sprite = null;

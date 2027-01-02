@@ -47,8 +47,10 @@ namespace JyxRemasterMod.Tests
             Run("NewSectExpansionCatalog defines 玄火教 and 六扇门 with distinct non-overlapping world map coordinates", TestNewSectsCatalogAndCoords);
             Run("NewSectExpansionCatalog assigns distinct graduate-exclusive talents for 玄火教 and 六扇门", TestNewSectsExclusiveTalents);
             Run("NewSectExpansionCatalog defines 6 custom NPC roles with valid skills and internal arts", TestNewSectsRolesIntegrity);
-            Run("NewSectExpansionCatalog provides safe vanilla high-res fallbacks for all 4 custom NPC heads", TestNewSectsHeadFallbacks);
+            Run("NewSectExpansionCatalog provides safe vanilla high-res fallbacks for all 4 custom NPC heads + legacy aliases", TestNewSectsHeadFallbacks);
             Run("BattleSpriteRectMath maps trimmed textureRect, pivot offset, and PPU onto 2x HD atlas with zero drift", TestBattleSpriteRectMath);
+            Run("PortraitVariantCatalog groups multi-variant heads and resolves selected variant paths cleanly", TestPortraitVariantGroupingAndResolution);
+            Run("PortraitVariantCatalog serializes and parses per-character variant selections cleanly", TestPortraitVariantPersistenceAndCycling);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -584,12 +586,18 @@ namespace JyxRemasterMod.Tests
 
         private static void TestNewSectsHeadFallbacks()
         {
-            Assert(NewSectExpansionCatalog.CustomNpcHeads.Length == 4, "Expected 4 custom NPC heads");
+            Assert(NewSectExpansionCatalog.CustomNpcHeads.Length == 6, "Expected 4 Wiki NPC heads + 2 legacy aliases");
             string fb;
             Assert(NewSectExpansionCatalog.TryGetHeadFallback("头像.瑶姬", out fb) && fb == "头像.任盈盈",
                 "瑶姬 portrait must fall back safely to 任盈盈");
-            Assert(NewSectExpansionCatalog.TryGetHeadFallback("头像.刘雄", out fb) && fb == "头像.胡斐",
-                "刘雄 portrait must fall back safely to 胡斐");
+            Assert(NewSectExpansionCatalog.TryGetHeadFallback("头像.玄离", out fb) && fb == "头像.任我行",
+                "玄离 portrait must fall back safely to 任我行");
+            Assert(NewSectExpansionCatalog.TryGetHeadFallback("头像.刘雄", out fb) && fb == "头像.左冷禅",
+                "刘雄 portrait must fall back safely to 左冷禅");
+            Assert(NewSectExpansionCatalog.TryGetHeadFallback("头像.冷无情", out fb) && fb == "头像.胡斐",
+                "冷无情 portrait must fall back safely to 胡斐");
+            Assert(NewSectExpansionCatalog.TryGetHeadFallback("头像.玄火教主", out fb) && fb == "头像.任我行",
+                "Legacy 玄火教主 alias must remain valid");
             Assert(!NewSectExpansionCatalog.TryGetHeadFallback("头像.不存在", out fb),
                 "Unknown portrait key must return false");
         }
@@ -611,6 +619,67 @@ namespace JyxRemasterMod.Tests
             Assert(Math.Abs(p.PixelsPerUnit - 2f) < 0.001f, "PPU must scale 2x so world size stays identical");
             Assert(BattleHudLogic.FormatCompactSpeedLabel(BattleHudLogic.StageNormal, 4.5f) == "1.8x", "Compact normal speed label mismatch");
             Assert(BattleHudLogic.FormatCompactSpeedLabel(BattleHudLogic.StageFast2, 4.5f) == "» 4.5x", "Compact fast speed label mismatch");
+        }
+
+        private static void TestPortraitVariantGroupingAndResolution()
+        {
+            string[] files =
+            {
+                "renyingying",
+                "mod_yaoji",
+                "mod_yaoji_v2",
+                "mod_xuanli_v2",
+                "mod_xuanli",
+                "mod_xuanli_v3",
+                "single_only"
+            };
+
+            PortraitVariantGroup[] groups = PortraitVariantCatalog.BuildMultiVariantGroups(files);
+            Assert(groups.Length == 2, "Only characters with >=2 variants must be returned");
+            Assert(groups[0].BaseKey == "mod_xuanli" && groups[0].VariantCount == 3, "mod_xuanli should have 3 sorted variants");
+            Assert(groups[0].VariantRelativePaths[0] == "Heads/mod_xuanli"
+                && groups[0].VariantRelativePaths[1] == "Heads/mod_xuanli_v2"
+                && groups[0].VariantRelativePaths[2] == "Heads/mod_xuanli_v3",
+                "Variants must be sorted ascending by version number");
+
+            Dictionary<string, string[]> map = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < groups.Length; i++) map[groups[i].BaseKey] = groups[i].VariantRelativePaths;
+
+            string resolvedV2 = PortraitVariantCatalog.ResolveEffectiveRelativePath(
+                "Heads/mod_yaoji",
+                k => map.ContainsKey(k) ? map[k] : null,
+                k => 1);
+            Assert(resolvedV2 == "Heads/mod_yaoji_v2", "Selected index 1 must resolve to _v2");
+
+            string explicitV2 = PortraitVariantCatalog.ResolveEffectiveRelativePath(
+                "Heads/mod_yaoji_v2",
+                k => map.ContainsKey(k) ? map[k] : null,
+                k => 0);
+            Assert(explicitV2 == "Heads/mod_yaoji_v2", "Explicit _v2 request must pass through verbatim");
+
+            string nonHead = PortraitVariantCatalog.ResolveEffectiveRelativePath(
+                "Items/W_xuanhuoduanyudao",
+                k => map.ContainsKey(k) ? map[k] : null,
+                k => 1);
+            Assert(nonHead == "Items/W_xuanhuoduanyudao", "Non-Head paths must not be rewritten");
+        }
+
+        private static void TestPortraitVariantPersistenceAndCycling()
+        {
+            Assert(PortraitVariantCatalog.CycleVariantIndex(0, 2, 1) == 1, "Forward cycle 0->1");
+            Assert(PortraitVariantCatalog.CycleVariantIndex(1, 2, 1) == 0, "Forward wrap 1->0");
+            Assert(PortraitVariantCatalog.CycleVariantIndex(0, 3, -1) == 2, "Backward wrap 0->2");
+
+            Dictionary<string, int> prefs = new Dictionary<string, int>
+            {
+                { "mod_yaoji", 1 },
+                { "mod_xuanli", 0 },
+                { "mod_lengwuqing", 2 }
+            };
+            string text = PortraitVariantCatalog.SerializeSelections(prefs);
+            Dictionary<string, int> parsed = PortraitVariantCatalog.ParseSelections(text);
+            Assert(!parsed.ContainsKey("mod_xuanli"), "Default index 0 should be omitted from persisted text");
+            Assert(parsed["mod_yaoji"] == 1 && parsed["mod_lengwuqing"] == 2, "Non-default selections must round-trip cleanly");
         }
     }
 }

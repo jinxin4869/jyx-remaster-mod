@@ -272,13 +272,13 @@ namespace JyxRemasterMod.Patches
                 int added = 0;
                 // 玄火教: 門内修練(1v1) / 出師試練(1v1) / 外派踢馆討伐戦(3v3)
                 added += EnsureBattle(doc, root, "mod_sect_xuanhuo_sparring", "menpai2", "音乐.圣火令", 1, new[] { "瑶姬" });
-                added += EnsureBattle(doc, root, "mod_sect_xuanhuo_grad", "menpai3", "音乐.紧张感", 2, new[] { "玄火教主" });
-                added += EnsureBattle(doc, root, "mod_sect_xuanhuo_raid", "menpai3", "音乐.武林至尊", 3, new[] { "玄火教主", "瑶姬", "玄火护法" });
+                added += EnsureBattle(doc, root, "mod_sect_xuanhuo_grad", "menpai3", "音乐.紧张感", 2, new[] { "玄离" });
+                added += EnsureBattle(doc, root, "mod_sect_xuanhuo_raid", "menpai3", "音乐.武林至尊", 3, new[] { "玄离", "瑶姬", "玄火护法" });
 
                 // 六扇门: 門内切磋(1v1) / 出師試練(1v1) / 外派強闖総衙討伐戦(3v3)
-                added += EnsureBattle(doc, root, "mod_sect_liusanmen_sparring", "city", "音乐.太行八径", 1, new[] { "刘雄" });
-                added += EnsureBattle(doc, root, "mod_sect_liusanmen_grad", "city2", "音乐.紧张感", 2, new[] { "六扇门总捕头" });
-                added += EnsureBattle(doc, root, "mod_sect_liusanmen_raid", "city2", "音乐.武林至尊", 3, new[] { "六扇门总捕头", "刘雄", "六扇门神捕" });
+                added += EnsureBattle(doc, root, "mod_sect_liusanmen_sparring", "city", "音乐.太行八径", 1, new[] { "冷无情" });
+                added += EnsureBattle(doc, root, "mod_sect_liusanmen_grad", "city2", "音乐.紧张感", 2, new[] { "刘雄" });
+                added += EnsureBattle(doc, root, "mod_sect_liusanmen_raid", "city2", "音乐.武林至尊", 3, new[] { "刘雄", "冷无情", "六扇门神捕" });
 
                 return added > 0 ? doc.OuterXml : xml;
             }
@@ -350,7 +350,7 @@ namespace JyxRemasterMod.Patches
 
                 // Safe non-gameover defeat stories
                 EnsureSimpleReturnStory(doc, root, "mod_sect_xuanhuo_lose", "玄火教总坛", "瑶姬#莫要气馁，玄火刀法讲究以气驭焰，多加磨砺再来试手便是！");
-                EnsureSimpleReturnStory(doc, root, "mod_sect_liusanmen_lose", "六扇门总衙", "刘雄#刀意尚欠火候，整顿后再来向本捕讨教吧。");
+                EnsureSimpleReturnStory(doc, root, "mod_sect_liusanmen_lose", "六扇门总衙", "冷无情#刀意尚欠火候，整顿后再来向本捕讨教吧。");
                 EnsureSimpleReturnStory(doc, root, "mod_sect_raid_lose", "大地图", "主角#对方门派底蕴深厚，果然名不虚传……待我武艺更进一步再来踢馆！");
 
                 // ==================== 1. 玄火教 入門・修練・出師・踢館 ====================
@@ -360,9 +360,9 @@ namespace JyxRemasterMod.Patches
                     st.SetAttribute("name", "门派玄火教_入门");
                     AppendAction(doc, st, "BACKGROUND", "地图.大殿2");
                     AppendAction(doc, st, "MUSIC", "音乐.圣火令");
-                    AppendAction(doc, st, "DIALOG", "瑶姬#欢迎来到南疆玄火教！教主见你骨格清奇、极具刀道天赋，特许你拜入本教门下。");
-                    AppendAction(doc, st, "DIALOG", "玄火教主#哼，入我玄火教，便要以至阳烈火锤炼刀心！这册【玄火刀法秘籍】先赐予你打牢根基。");
-                    AppendAction(doc, st, "DIALOG", "玄火教主#先在教中与瑶姬切磋磨砺，待学成心法后再来接受本座的出师试炼。若初入江湖功力尚浅，亦可随时外出历练后再回总坛迎战！通过试炼者，本座亲赐【玄火圣使】称号与门派专属天赋！");
+                    AppendAction(doc, st, "DIALOG", "瑶姬#欢迎来到南疆玄火教！教主玄离见你骨格清奇、极具刀道天赋，特许你拜入本教门下。");
+                    AppendAction(doc, st, "DIALOG", "玄离#哼，入我玄火教，便要以至阳烈火锤炼刀心！这册【玄火刀法秘籍】先赐予你打牢根基。");
+                    AppendAction(doc, st, "DIALOG", "玄离#先在教中与瑶姬切磋磨砺，待学成心法后再来接受本座的出师试炼。若初入江湖功力尚浅，亦可随时外出历练后再回总坛迎战！通过试炼者，本座亲赐【玄火圣使】称号与门派专属天赋！");
                     AppendAction(doc, st, "MENPAI", NewSectExpansionCatalog.XuanhuoSectName);
                     AppendAction(doc, st, "GROWTEMPLATE", "主角#刀客");
                     AppendAction(doc, st, "ITEM", "玄火刀法秘籍#1");
@@ -377,23 +377,23 @@ namespace JyxRemasterMod.Patches
                     "mod_sect_xuanhuo_yaoji", "mod_sect_xuanhuo_sparring", "玄火教总坛", "mod_sect_xuanhuo_lose",
                     "瑶姬#师弟，玄火刀法若无本门烈阳心法相辅，便难发焚空之威。先接师姐几招，胜过我便将心法与宝刀交予你！",
                     "是否与瑶姬师姐切磋刀法？",
-                    "瑶姬#好精妙的刀势！这卷【玄阳离火功秘籍】与【玄火断玉刀】便归你了，快去准备教主的出师试炼吧！",
+                    "瑶姬#好精妙的刀势！这卷【玄阳离火功秘籍】与【玄火断玉刀】便归你了，快去准备玄离教主的出师试炼吧！",
                     new[] { "玄阳离火功秘籍#1", "玄火断玉刀#1" },
                     new[] { "玄阳离火功" },
                     null, null, null);
 
-                // 玄火教主 出師試練 -> 称号【玄火圣使】 + 門派限定天賦【至刚至阳】【刀法增益】
+                // 玄离（玄火教主）出師試練 -> 称号【玄火圣使】 + 門派限定天賦【至刚至阳】【刀法增益】
                 EnsureDuelChain(
                     doc, root,
                     "mod_sect_xuanhuo_grad", "mod_sect_xuanhuo_grad", "大地图", "mod_sect_xuanhuo_lose",
-                    "玄火教主#你已尽得瑶姬所授心法与宝刀，今日便是你的出师试炼！若能接下本座的玄火绝刀，便赐你【玄火圣使】之名与至阳刀心！",
-                    "是否接受玄火教主的出师试炼？",
-                    "玄火教主#哈哈哈哈！好一个至阳烈焰刀！从今日起你便是本教【玄火圣使】，赐你门派专属天赋【至刚至阳】与【刀法增益】，去闯荡中原武林吧！",
+                    "玄离#你已尽得瑶姬所授心法与宝刀，今日便是你的出师试炼！若能接下本座的玄火绝刀，便赐你【玄火圣使】之名与至阳刀心！",
+                    "是否接受玄离教主的出师试炼？",
+                    "玄离#哈哈哈哈！好一个至阳烈焰刀！从今日起你便是本教【玄火圣使】，赐你门派专属天赋【至刚至阳】与【刀法增益】，去闯荡中原武林吧！",
                     null,
                     new[] { "玄火刀法" },
                     "玄火圣使",
                     new[] { "至刚至阳", "刀法增益" },
-                    "通过玄火教主试炼，出师玄火教并获赐专属天赋【至刚至阳】【刀法增益】。");
+                    "通过玄离教主试炼，出师玄火教并获赐专属天赋【至刚至阳】【刀法增益】。");
 
                 // 出師後 瑶姬自由切磋
                 EnsureReplayChain(
@@ -406,9 +406,9 @@ namespace JyxRemasterMod.Patches
                 EnsureDuelChain(
                     doc, root,
                     "mod_sect_xuanhuo_raid", "mod_sect_xuanhuo_raid", "大地图", "mod_sect_raid_lose",
-                    "玄火教主#放肆！非我玄火教弟子竟敢擅闯南疆圣坛！既想窥探本教【玄火刀法】，便接下本座与圣女、护法大阵一战吧！",
-                    "【踢馆讨伐】是否强闯玄火教总坛（3v3高难总力战）？",
-                    "玄火教主#咳……中原武林竟有这等人物！技不如人，这册【玄火刀法秘籍】与【玄火断玉刀】任你取走便是！（注：玄火教专属天赋与称号仅限入门出师者获得）",
+                    "玄离#放肆！非我玄火教弟子竟敢擅闯南疆圣坛！既想窥探本教【玄火刀法】，便接下本座与圣女、护法大阵一战吧！",
+                    "【踢馆讨伐】是否强闯玄火教总坛挑战玄离与圣女大阵（3v3高难总力战）？",
+                    "玄离#咳……中原武林竟有这等人物！技不如人，这册【玄火刀法秘籍】与【玄火断玉刀】任你取走便是！（注：玄火教专属天赋与称号仅限入门出师者获得）",
                     new[] { "玄火刀法秘籍#1", "玄火断玉刀#1" },
                     new[] { "玄火刀法" },
                     null, null,
@@ -421,8 +421,8 @@ namespace JyxRemasterMod.Patches
                     st.SetAttribute("name", "门派六扇门_入门");
                     AppendAction(doc, st, "BACKGROUND", "地图.平西王府");
                     AppendAction(doc, st, "MUSIC", "音乐.太行八径");
-                    AppendAction(doc, st, "DIALOG", "刘雄#既然决意投身六扇门，便要谨记铁律：缉凶除恶，出刀无情！");
-                    AppendAction(doc, st, "DIALOG", "六扇门总捕头#本衙先授你【五虎断门刀秘籍】作为入衙刀法。先向刘雄请教切磋、领悟至阴刀意，再通过本座考核，方可获封【六扇金章】与专属捕快天赋！若初入江湖实力尚浅，也可先外出巡查历练后再回总衙考核。");
+                    AppendAction(doc, st, "DIALOG", "冷无情#既然决意投身六扇门，便要谨记铁律：缉凶除恶，出刀无情！");
+                    AppendAction(doc, st, "DIALOG", "刘雄#老夫乃六扇门总捕头刘雄，先授你【五虎断门刀秘籍】作为入衙刀法。先向冷无情请教切磋、领悟至阴刀意，再通过老夫考核，方可获封【六扇金章】与专属捕快天赋！若初入江湖实力尚浅，也可先外出巡查历练后再回总衙考核。");
                     AppendAction(doc, st, "MENPAI", NewSectExpansionCatalog.LiusanmenSectName);
                     AppendAction(doc, st, "GROWTEMPLATE", "主角#刀客");
                     AppendAction(doc, st, "ITEM", "五虎断门刀秘籍#1");
@@ -431,44 +431,44 @@ namespace JyxRemasterMod.Patches
                     root.AppendChild(st);
                 }
 
-                // 刘雄 捕快切磋 -> 圆月天刀秘籍 + 圆月弯刀
+                // 冷无情（四大神捕之首）切磋 -> 圆月天刀秘籍 + 圆月弯刀
                 EnsureDuelChain(
                     doc, root,
                     "mod_sect_liusanmen_liuxiong", "mod_sect_liusanmen_sparring", "六扇门总衙", "mod_sect_liusanmen_lose",
-                    "刘雄#五虎断门刀刚猛有余，但缉拿绝顶高手还需至阴诡谲的【圆月天刀】！来与我切磋一场，胜了便将绝学与弯刀传你！",
-                    "是否向刘雄请教切磋圆月天刀？",
-                    "刘雄#好快的身法与眼力！这卷【圆月天刀秘籍】与神兵【圆月弯刀】交予你了，去见总捕头接受金章出师考核吧！",
+                    "冷无情#五虎断门刀刚猛有余，但缉拿绝顶高手还需至阴诡谲的【圆月天刀】！来与我切磋一场，胜了便将绝学与弯刀传你！",
+                    "是否向四大神捕之首冷无情请教切磋圆月天刀？",
+                    "冷无情#好快的身法与眼力！这卷【圆月天刀秘籍】与神兵【圆月弯刀】交予你了，去见刘雄总捕头接受金章出师考核吧！",
                     new[] { "圆月天刀秘籍#1", "圆月弯刀#1" },
                     new[] { "五虎断门刀" },
                     null, null, null);
 
-                // 六扇门总捕头 出師考核 -> 称号【六扇金章】 + 門派限定天賦【追魂】【鬼魅】
+                // 刘雄（六扇门总捕头）出師考核 -> 称号【六扇金章】 + 門派限定天賦【追魂】【鬼魅】
                 EnsureDuelChain(
                     doc, root,
                     "mod_sect_liusanmen_grad", "mod_sect_liusanmen_grad", "大地图", "mod_sect_liusanmen_lose",
-                    "六扇门总捕头#刘雄已将圆月天刀倾囊相授。今日由本座亲自校考，胜过本座便赐你【六扇金章】与神捕专属天赋！",
-                    "是否接受六扇门总捕头的金章出师考核？",
-                    "六扇门总捕头#刀意凝练、追魂夺命！即日起封你为【六扇金章】捕头，赐予专属天赋【追魂】与【鬼魅】，代衙门巡行江湖吧！",
+                    "刘雄#冷无情已将圆月天刀倾囊相授。今日由老夫亲自校考，胜过老夫便赐你【六扇金章】与神捕专属天赋！",
+                    "是否接受刘雄总捕头的金章出师考核？",
+                    "刘雄#刀意凝练、追魂夺命！即日起封你为【六扇金章】捕头，赐予专属天赋【追魂】与【鬼魅】，代衙门巡行江湖吧！",
                     null,
                     new[] { "圆月天刀" },
                     "六扇金章",
                     new[] { "追魂", "鬼魅" },
-                    "通过六扇门总捕头考核，出师六扇门并获赐专属天赋【追魂】【鬼魅】。");
+                    "通过刘雄总捕头考核，出师六扇门并获赐专属天赋【追魂】【鬼魅】。");
 
-                // 出師後 刘雄自由切磋
+                // 出師後 冷无情自由切磋
                 EnsureReplayChain(
                     doc, root,
                     "mod_sect_liusanmen_replay", "mod_sect_liusanmen_sparring", "六扇门总衙", "mod_sect_liusanmen_lose",
-                    "刘雄#金章捕头回衙了？可要与我再演练几招圆月天刀？",
-                    "刘雄#痛快！你的刀法愈发凌厉无双了！");
+                    "冷无情#金章捕头回衙了？可要与我再演练几招圆月天刀？",
+                    "冷无情#痛快！你的刀法愈发凌厉无双了！");
 
                 // 非六扇门：外派強闖総衙討伐戦 -> 圆月天刀秘籍 + 圆月弯刀（天賦・称号は不可）
                 EnsureDuelChain(
                     doc, root,
                     "mod_sect_liusanmen_raid", "mod_sect_liusanmen_raid", "大地图", "mod_sect_raid_lose",
-                    "六扇门总捕头#大胆狂徒！六扇门重地岂容外派武人擅闯？若想强夺本衙镇门绝学【圆月天刀】，先破我名捕大阵！",
-                    "【强闯总衙】是否挑战六扇门总捕头与名捕大阵（3v3高难总力战）？",
-                    "六扇门总捕头#好霸道的武功……老夫认栽！【圆月天刀秘籍】与【圆月弯刀】交予你便是！（注：六扇门专属天赋与称号仅限入门出师者获得）",
+                    "刘雄#大胆狂徒！六扇门重地岂容外派武人擅闯？若想强夺本衙镇门绝学【圆月天刀】，先破老夫与冷无情的名捕大阵！",
+                    "【强闯总衙】是否挑战刘雄总捕头与名捕大阵（3v3高难总力战）？",
+                    "刘雄#好霸道的武功……老夫认栽！【圆月天刀秘籍】与【圆月弯刀】交予你便是！（注：六扇门专属天赋与称号仅限入门出师者获得）",
                     new[] { "圆月天刀秘籍#1", "圆月弯刀#1" },
                     new[] { "圆月天刀" },
                     null, null,
@@ -690,8 +690,8 @@ namespace JyxRemasterMod.Patches
                     AppendUnitStoryEvent(doc, uYaoji, "mod_sect_xuanhuo_replay_start", "should_finish", "mod_sect_xuanhuo_yaoji_win");
                     map.AppendChild(uYaoji);
 
-                    // 玄火教主: available after 瑶姬 sparring until graduation
-                    XmlElement uLeader = CreateMapUnit(doc, "玄火教主", "玄火教教主，通过出师试炼可获专属天赋【至刚至阳】【刀法增益】");
+                    // 玄离（玄火教主）: available after 瑶姬 sparring until graduation
+                    XmlElement uLeader = CreateMapUnit(doc, "玄离", "玄火教教主，通过出师试炼可获专属天赋【至刚至阳】【刀法增益】");
                     XmlElement evGrad = doc.CreateElement("event");
                     evGrad.SetAttribute("type", "story");
                     evGrad.SetAttribute("value", "mod_sect_xuanhuo_grad_start");
@@ -720,12 +720,12 @@ namespace JyxRemasterMod.Patches
                     map.SetAttribute("pic", "地图.平西王府");
                     map.SetAttribute("desc", "京畿六扇门总衙大堂，悬有“明镜高悬”匾额，捕快往来森严。");
 
-                    XmlElement uLiu = CreateMapUnit(doc, "刘雄", "六扇门名捕，可向其切磋请教至阴绝学【圆月天刀】与弯刀");
-                    AppendUnitStoryEvent(doc, uLiu, "mod_sect_liusanmen_liuxiong_start", "should_not_finish", "mod_sect_liusanmen_liuxiong_win");
-                    AppendUnitStoryEvent(doc, uLiu, "mod_sect_liusanmen_replay_start", "should_finish", "mod_sect_liusanmen_liuxiong_win");
-                    map.AppendChild(uLiu);
+                    XmlElement uLeng = CreateMapUnit(doc, "冷无情", "六扇门四大神捕之首，可向其切磋请教至阴绝学【圆月天刀】与弯刀");
+                    AppendUnitStoryEvent(doc, uLeng, "mod_sect_liusanmen_liuxiong_start", "should_not_finish", "mod_sect_liusanmen_liuxiong_win");
+                    AppendUnitStoryEvent(doc, uLeng, "mod_sect_liusanmen_replay_start", "should_finish", "mod_sect_liusanmen_liuxiong_win");
+                    map.AppendChild(uLeng);
 
-                    XmlElement uChief = CreateMapUnit(doc, "六扇门总捕头", "六扇门总捕头，通过金章考核可获专属天赋【追魂】【鬼魅】");
+                    XmlElement uChief = CreateMapUnit(doc, "刘雄", "六扇门总捕头，通过金章考核可获专属天赋【追魂】【鬼魅】");
                     XmlElement evGrad = doc.CreateElement("event");
                     evGrad.SetAttribute("type", "story");
                     evGrad.SetAttribute("value", "mod_sect_liusanmen_grad_start");

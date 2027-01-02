@@ -1,5 +1,6 @@
 using HarmonyLib;
 using JyGame;
+using JyxRemasterMod.Services;
 using UnityEngine;
 
 namespace JyxRemasterMod.Patches
@@ -61,8 +62,9 @@ namespace JyxRemasterMod.Patches
             }
 
             string relativePath = resource.Value.Split('.')[0];
+            string effectivePath = PortraitVariantService.ResolveRelativePath(relativePath);
             Sprite overridden;
-            if (Plugin.SpriteStore.TryGetSprite(relativePath, out overridden))
+            if (Plugin.SpriteStore.TryGetSprite(effectivePath, out overridden))
             {
                 __result = overridden;
                 return false;
