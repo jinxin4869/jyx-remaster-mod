@@ -257,7 +257,13 @@ namespace JyxRemasterMod.Patches
                     AchievementLegacyBonusPatches.GetAchievementCount());
             }
 
-            return Math.Max(roundMult, catchUpMult);
+            float result = Math.Max(roundMult, catchUpMult);
+            if (Plugin.OverrideConfig.EnableAchievementLegacyBonus.Value
+                && AchievementLegacyBonusPatches.HasHeirloomInPlay())
+            {
+                result *= AchievementLegacyBonusLogic.HeirloomExpMultiplier;
+            }
+            return result;
         }
 
         // Display current Round and automatic NG+ EXP multiplier on the Character Detail panel

@@ -59,6 +59,8 @@ namespace JyxRemasterMod.Tests
             Run("YuanbaoDropLogic scales normal battle rate/quantity and Zhenlongqiju bonus by difficulty & Round", TestYuanbaoDropScaling);
             Run("TianguanRewardLogic maps the 4 missing vanilla Tianguan tower keys to exact achievement nicks", TestTianguanMissingAchievementMapping);
             Run("AchievementRegistryCatalog registers 7 vanilla + 2 new-sect hidden titles with unique keys", TestAchievementRegistryCatalog);
+            Run("AchievementLegacyBonusLogic Tier 100 grants heirloom 百战侠名佩, training supplies, and companion catch-up", TestTier100HeirloomBonus);
+            Run("AchievementHintLogic filters unlocked/missing entries and provides route hints", TestAchievementHintLogic);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -850,6 +852,37 @@ namespace JyxRemasterMod.Tests
                 Assert(e.ResourceKey.StartsWith("nick.") && !string.IsNullOrEmpty(e.Description), "Entry must have nick. key and description");
             }
             Assert(AchievementRegistryCatalog.IsHiddenTitle("金刚伏魔圈") && !AchievementRegistryCatalog.IsHiddenTitle("独孤求败"), "IsHiddenTitle mismatch");
+        }
+
+        private static void TestTier100HeirloomBonus()
+        {
+            LegacyBonusPackage r100 = AchievementLegacyBonusLogic.EvaluateOpeningBonus(100, 1, 1);
+            Assert(r100.ReachedAchievementTier == 100, "100 achievements must reach tier 100");
+            Assert(r100.FreeStatPoints == 60, "Cumulative stat points through tier 100 must be 60");
+            bool hasHeirloom = false;
+            int wudaoDan = 0;
+            int masterScroll = 0;
+            for (int i = 0; i < r100.Items.Length; i++)
+            {
+                if (r100.Items[i] == AchievementLegacyBonusLogic.HeirloomItemName) hasHeirloom = true;
+                if (r100.Items[i] == "武学悟道丹") wudaoDan++;
+                if (r100.Items[i] == "大宗师传承录") masterScroll++;
+            }
+            Assert(hasHeirloom, "Tier 100 must grant 百战侠名佩");
+            Assert(wudaoDan == 4, "Tier 65 (1) + Tier 100 (3) must grant 4 武学悟道丹");
+            Assert(masterScroll == 3, "Tier 80 (1) + Tier 100 (2) must grant 3 大宗师传承录");
+            Assert(AchievementLegacyBonusLogic.ComputeCompanionCatchUpTargetLevel(25, 1) == 23, "Companion catch-up must target heroLevel - 2");
+            Assert(AchievementLegacyBonusLogic.ComputeCompanionCatchUpTargetLevel(10, 15) == 15, "Companion catch-up must never downgrade level");
+        }
+
+        private static void TestAchievementHintLogic()
+        {
+            Assert(AchievementHintLogic.MatchesFilter(false, AchievementFilterMode.Missing), "Missing filter matches false");
+            Assert(!AchievementHintLogic.MatchesFilter(true, AchievementFilterMode.Missing), "Missing filter rejects true");
+            Assert(AchievementHintLogic.MatchesFilter(true, AchievementFilterMode.Unlocked), "Unlocked filter matches true");
+            Assert(AchievementHintLogic.GetActionableHint("越女传奇", "").Contains("天关"), "Tianguan hint must mention 天关");
+            Assert(AchievementHintLogic.GetActionableHint("古墓弟子", "").Contains("古墓派"), "Sect hint must mention 古墓派");
+            Assert(AchievementHintLogic.GetActionableHint("未知成就", "测试描述").Contains("测试描述"), "Fallback hint must show resource description");
         }
     }
 }

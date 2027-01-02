@@ -94,6 +94,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableZhenlongDifficultyYuanbaoBonus { get; }
         public ConfigEntry<bool> FixTianguanMissingAchievements { get; }
         public ConfigEntry<bool> RegisterHiddenTitleAchievements { get; }
+        public ConfigEntry<bool> EnableClickableAchievementDetails { get; }
 
         public string ModRootPath { get; }
 
@@ -570,6 +571,12 @@ namespace JyxRemasterMod.Core
                 "RegisterHiddenTitleAchievements",
                 true,
                 "[BugFix] Register 9 titles granted by story NICK actions but missing from resource.xml (7 vanilla + 2 new-sect graduate titles) so they show on the Achievement panel and count toward completion.");
+
+            EnableClickableAchievementDetails = config.Bind(
+                "UI",
+                "EnableClickableAchievementDetails",
+                true,
+                "[UI] Upgrade the Achievement panel's 我的成就 tab into a filterable clickable list showing unlock conditions and route hints on click.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

@@ -54,6 +54,16 @@ namespace JyxRemasterMod.Logic
     /// </summary>
     public static class AchievementLegacyBonusLogic
     {
+        public const string HeirloomItemName = "百战侠名佩";
+        public const float HeirloomExpMultiplier = 1.5f;
+        public const int CompanionJoinBonusStatPoints = 10;
+
+        public static int ComputeCompanionCatchUpTargetLevel(int heroLevel, int companionLevel)
+        {
+            int target = Math.Max(1, heroLevel - 2);
+            return target > companionLevel ? target : companionLevel;
+        }
+
         public static float ComputeCatchUpExpMultiplier(int currentRound, int historicalMaxRound, int achievementCount)
         {
             int cur = Math.Max(1, currentRound);
@@ -118,6 +128,15 @@ namespace JyxRemasterMod.Logic
                 statPoints += 15;
                 items.Add("神行百变秘籍");
                 items.Add("大宗师传承录");
+            }
+            if (nicks >= 100)
+            {
+                reachedTier = 100;
+                statPoints += 15;
+                items.Add(HeirloomItemName);
+                AddRepeat(items, "大宗师传承录", 2);
+                AddRepeat(items, "武学悟道丹", 3);
+                AddRepeat(items, "洗练书", 5);
             }
 
             // Layer 2: Veteran Catch-Up below historical max_round (stops once currentRound >= historicalMaxRound)
