@@ -715,7 +715,7 @@ namespace JyxRemasterMod.Patches
                     }
                 }
 
-                sk.SetAttribute("info", "神秘的黑暗武学。Lv5根骨+15；Lv10装备获【魔神降临】且烈焰黑剑+30%；Lv12集气+0.25；Lv15常驻【魔神降临】；Lv18暴击+10%；Lv20奥义【焚天幽垠】强化。");
+                sk.SetAttribute("info", "神秘的黑暗武学");
                 AppendTrigger(doc, sk, "5", "attribute", "根骨,15");
                 AppendTrigger(doc, sk, "10", "eq_talent", "魔神降临");
                 AppendTrigger(doc, sk, "10", "powerup_skill", "烈焰黑剑,30");
@@ -742,7 +742,7 @@ namespace JyxRemasterMod.Patches
                 if (sk == null) return xml;
 
                 sk.SetAttribute("buff", "中毒.4#缓速.4#内伤.4#伤害加深.3");
-                sk.SetAttribute("info", "神秘的黑暗剑道绝学。Lv10使剑技巧+20；Lv12暴击+15%；Lv15剑法+20；Lv18奥义【焚天幽垠】强化。");
+                sk.SetAttribute("info", "神秘的黑暗武学");
 
                 EnsureSkillTrigger(doc, sk, "12", "critical", "15");
                 EnsureSkillTrigger(doc, sk, "15", "attribute", "剑法,20");

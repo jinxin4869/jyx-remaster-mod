@@ -1,65 +1,136 @@
 using System;
-using System.Collections.Generic;
 using HarmonyLib;
 using JyGame;
+using JyxRemasterMod.UI;
+using UnityEngine;
+using UnityEngine.UI;
 
 namespace JyxRemasterMod.Patches
 {
     /// <summary>
-    /// v0.9.47 Zhenlongqiju (擂鼓山) Retry-Same-Floor QoL:
-    /// Officializes the classic "keep Canzhang, retry current floor" loop without needing to force-close
-    /// and restart the game. On victory (story "珍珑棋局_胜利"), players can either advance normally
-    /// or re-enter the exact same floor immediately (rolling back ZhenlongqijuLevel by 1 while keeping
-    /// any Canzhang scrolls already applied to GlobalData).
+    /// v0.9.48 Zhenlongqiju (擂鼓山) Retry-Same-Floor Button directly on BattleResultPanel:
+    /// - Shows a World A button "重打本层（保留残章）" right next to "确定" after winning a Zhenlongqiju battle.
+    /// - Clicking it re-enters the exact same floor immediately without calling GlobalData.ZhenlongqijuLevel++
+    ///   (bonusLogic.Run() has already saved Canzhang max-level boosts into GlobalData).
+    /// - Clicking "确定" continues normal progression to the next floor.
     /// </summary>
     [HarmonyPatch]
     internal static class ZhenlongRetryPatches
     {
-        private static bool _inRetryPrompt;
+        private const string RetryButtonName = "JyxMod_ZhenlongRetryBtn";
 
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(GameEngine), nameof(GameEngine.SwitchGameScene))]
-        private static bool InterceptZhenlongWinPrefix(string type, string value)
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(BattleField), nameof(BattleField.ShowBattleResult))]
+        private static void ShowRetryButtonOnZhenlongWinPostfix(BattleField __instance, bool win)
         {
-            if (_inRetryPrompt
-                || RuntimeData.Instance == null
-                || RuntimeData.Instance.mapUI == null
-                || !string.Equals(type, "story", StringComparison.Ordinal)
-                || !string.Equals(value, "珍珑棋局_胜利", StringComparison.Ordinal))
+            if (__instance == null || __instance.battleResultObj == null)
             {
-                return true;
+                return;
             }
 
-            MapUI mapUi = RuntimeData.Instance.mapUI;
-            int completedFloor = Math.Max(1, GlobalData.ZhenlongqijuLevel);
+            Transform existing = __instance.battleResultObj.transform.FindChild(RetryButtonName);
+            bool isZhenlongWin = win
+                && RuntimeData.Instance != null
+                && RuntimeData.Instance.gameEngine != null
+                && RuntimeData.Instance.gameEngine.battleType == BattleType.Zhenlongqiju;
 
-            List<string> opts = new List<string>
+            if (!isZhenlongWin)
             {
-                string.Format("推进至下一层（已完成第 {0} 层）", completedFloor),
-                string.Format("[[yellow:重打第 {0} 层（保留已得残章，不推进层级）]]", completedFloor)
-            };
+                if (existing != null) existing.gameObject.SetActive(false);
+                return;
+            }
 
-            _inRetryPrompt = true;
-            mapUi.LoadSelection(
-                "珍珑棋局获胜！请选择继续推进或重打本层（免重启游戏）：",
-                opts,
-                delegate(int idx)
+            if (existing != null)
+            {
+                existing.gameObject.SetActive(true);
+                return;
+            }
+
+            // Find the existing "确定" button inside battleResultObj so we align cleanly to its left
+            Button confirmBtn = null;
+            Button[] buttons = __instance.battleResultObj.GetComponentsInChildren<Button>(true);
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                if (buttons[i] != null && buttons[i].name != RetryButtonName)
                 {
-                    _inRetryPrompt = false;
-                    if (idx == 1)
-                    {
-                        // Roll back floor counter by 1 while keeping all Canzhang max-level boosts in GlobalData
-                        GlobalData.ZhenlongqijuLevel = Math.Max(0, GlobalData.ZhenlongqijuLevel - 1);
-                        RuntimeData.Instance.gameEngine.SwitchGameScene("zhenlongqiju", string.Empty);
-                    }
-                    else
-                    {
-                        RuntimeData.Instance.gameEngine.SwitchGameScene("story", "珍珑棋局_胜利");
-                    }
-                },
-                "苏星河");
+                    confirmBtn = buttons[i];
+                    break;
+                }
+            }
 
-            return false;
+            Font uiFont = null;
+            Text[] texts = __instance.battleResultObj.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                if (texts[i] != null && texts[i].font != null)
+                {
+                    uiFont = texts[i].font;
+                    break;
+                }
+            }
+            if (uiFont == null) uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+            GameObject go = new GameObject(RetryButtonName);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.SetParent(__instance.battleResultObj.transform, false);
+
+            if (confirmBtn != null)
+            {
+                RectTransform crt = confirmBtn.GetComponent<RectTransform>();
+                rt.anchorMin = crt.anchorMin;
+                rt.anchorMax = crt.anchorMax;
+                rt.pivot = crt.pivot;
+                rt.sizeDelta = new Vector2(228f, crt.sizeDelta.y > 10f ? crt.sizeDelta.y : 64f);
+                rt.anchoredPosition = new Vector2(crt.anchoredPosition.x - (crt.sizeDelta.x * 0.5f + rt.sizeDelta.x * 0.5f + 24f), crt.anchoredPosition.y);
+            }
+            else
+            {
+                rt.anchorMin = new Vector2(1f, 0f);
+                rt.anchorMax = new Vector2(1f, 0f);
+                rt.pivot = new Vector2(1f, 0f);
+                rt.sizeDelta = new Vector2(228f, 64f);
+                rt.anchoredPosition = new Vector2(-280f, 36f);
+            }
+
+            Image outerImg = go.AddComponent<Image>();
+            outerImg.sprite = ModTheme.GetSolidSprite();
+            outerImg.color = ModTheme.BronzeOuter;
+
+            GameObject innerGo = new GameObject("Inner");
+            RectTransform innerRt = innerGo.AddComponent<RectTransform>();
+            innerRt.SetParent(rt, false);
+            innerRt.anchorMin = Vector2.zero;
+            innerRt.anchorMax = Vector2.one;
+            innerRt.offsetMin = new Vector2(2f, 2f);
+            innerRt.offsetMax = new Vector2(-2f, -2f);
+            Image innerImg = innerGo.AddComponent<Image>();
+            innerImg.sprite = ModTheme.GetSolidSprite();
+            innerImg.color = ModTheme.CeladonAction;
+
+            GameObject lblGo = new GameObject("Text");
+            RectTransform lblRt = lblGo.AddComponent<RectTransform>();
+            lblRt.SetParent(innerRt, false);
+            lblRt.anchorMin = Vector2.zero;
+            lblRt.anchorMax = Vector2.one;
+            lblRt.offsetMin = new Vector2(8f, 4f);
+            lblRt.offsetMax = new Vector2(-8f, -4f);
+            Text lbl = lblGo.AddComponent<Text>();
+            lbl.font = uiFont;
+            lbl.fontSize = 20;
+            lbl.fontStyle = FontStyle.Bold;
+            lbl.color = ModTheme.IvoryText;
+            lbl.alignment = TextAnchor.MiddleCenter;
+            lbl.text = "重打本层（保留残章）";
+
+            Button btn = go.AddComponent<Button>();
+            btn.targetGraphic = outerImg;
+            btn.onClick.AddListener(delegate
+            {
+                if (RuntimeData.Instance != null && RuntimeData.Instance.gameEngine != null)
+                {
+                    RuntimeData.Instance.gameEngine.SwitchGameScene("zhenlongqiju", string.Empty);
+                }
+            });
         }
     }
 }
