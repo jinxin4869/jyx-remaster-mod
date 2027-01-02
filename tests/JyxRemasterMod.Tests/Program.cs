@@ -430,14 +430,15 @@ namespace JyxRemasterMod.Tests
 
         private static void TestWorldMapMemoEvaluation()
         {
-            HashSet<string> flags = new HashSet<string> { "鹿鼎记_皇宫太后7", "bixuejianShyou_铁剑门3" };
+            HashSet<string> flags = new HashSet<string> { "鹿鼎记_皇宫太后7", "bixuejianShyou_铁剑门3", "笑傲江湖_吸星大法" };
             MemoEntry[] entries = WorldMapMemoLogic.BuildEntries(2, 10, k => flags.Contains(k), false, false);
-            Assert(entries.Length == 5, "Expected 5 focused World Map memo entries");
+            Assert(entries.Length == 13, "Expected 13 World Map memo entries (11 scrollable storylines/Wudao + 2 hidden bosses)");
             Assert(entries[0].Title == "鹿鼎记支线" && entries[0].BadgeText == "进行中", "Ludingji late stage mismatch");
             Assert(entries[1].Title == "碧血剑・铁剑门" && entries[1].BadgeText == "秘籍已得", "Tiejianmen manual stage mismatch");
             Assert(entries[2].Title == "离线武道大会" && entries[2].BadgeText == "Rank 10", "Wudao Rank 10 mismatch");
-            Assert(entries[3].Title == "墨家・魔君残影" && entries[3].BadgeKind == MemoBadgeKind.Locked, "Mojia must be locked below Rank 1");
-            Assert(entries[4].Title == "黑炎・黑炎使者" && entries[4].BadgeKind == MemoBadgeKind.Actionable, "Heiyan must be actionable on Round 2+");
+            Assert(entries[6].Title == "笑傲江湖" && entries[6].BadgeKind == MemoBadgeKind.Done, "Xiaoao finished mismatch");
+            Assert(entries[11].Title == "墨家・魔君残影" && entries[11].BadgeKind == MemoBadgeKind.Locked, "Mojia must be locked below Rank 1");
+            Assert(entries[12].Title == "黑炎・黑炎使者" && entries[12].BadgeKind == MemoBadgeKind.Actionable, "Heiyan must be actionable on Round 2+");
         }
 
         private static void TestWorldMapMemoActionableCount()

@@ -50,8 +50,9 @@ namespace JyxRemasterMod.Logic
             bool heiyanClaimedThisRound)
         {
             Func<string, bool> finished = hasStoryFinished ?? (_ => false);
-            List<MemoEntry> list = new List<MemoEntry>(5);
+            List<MemoEntry> list = new List<MemoEntry>(13);
 
+            // Left column (scrollable): Wudao + all major Jin Yong storylines
             // 1. 鹿鼎记支线
             list.Add(EvaluateLudingji(finished));
 
@@ -60,6 +61,30 @@ namespace JyxRemasterMod.Logic
 
             // 3. 离线武道大会
             list.Add(EvaluateWudao(rank));
+
+            // 4. 射雕英雄传
+            list.Add(EvaluateShediao(finished));
+
+            // 5. 神雕侠侣
+            list.Add(EvaluateShendiao(finished));
+
+            // 6. 倚天屠龙记
+            list.Add(EvaluateYitian(finished));
+
+            // 7. 笑傲江湖
+            list.Add(EvaluateXiaoao(finished));
+
+            // 8. 天龙八部
+            list.Add(EvaluateTianlong(finished));
+
+            // 9. 书剑恩仇录
+            list.Add(EvaluateShujian(finished));
+
+            // 10. 侠客行
+            list.Add(EvaluateXiakexing(finished));
+
+            // 11. 主线・黑暗阴影
+            list.Add(EvaluateMainStory(finished));
 
             // 4. 隐藏强敌・墨家（魔君残影）
             if (mojiaClaimedThisRound)
@@ -284,6 +309,114 @@ namespace JyxRemasterMod.Logic
                 rank > 0 && rank <= 500 ? MemoBadgeKind.Progress : MemoBadgeKind.Actionable,
                 detail,
                 false);
+        }
+
+        private static MemoEntry EvaluateShediao(Func<string, bool> finished)
+        {
+            if (finished("射雕英雄传_重阳宫九阴真经胜") || finished("射雕英雄传_重阳宫胜王重阳"))
+            {
+                return new MemoEntry("射雕英雄传", "已完成", MemoBadgeKind.Done, "重阳宫决战已完结（九阴真经线）", false);
+            }
+            if (finished("射雕英雄传_桃花岛招亲2") || finished("射雕英雄传_桃花岛黄药师1"))
+            {
+                return new MemoEntry("射雕英雄传", "进行中", MemoBadgeKind.Progress, "下一步：重阳宫推进射雕终章", false);
+            }
+            return new MemoEntry("射雕英雄传", "未开启", MemoBadgeKind.Locked, "前往桃花岛 / 张家口开启射雕线", false);
+        }
+
+        private static MemoEntry EvaluateShendiao(Func<string, bool> finished)
+        {
+            if (finished("sdxl_绝情谷.战斗胜利3") || finished("sdxl_剑魔荒冢.战胜杨过"))
+            {
+                return new MemoEntry("神雕侠侣", "已完成", MemoBadgeKind.Done, "绝情谷 / 剑魔荒冢已完结", false);
+            }
+            if (finished("sdxl_古墓幽居.战斗胜利") || finished("sdxl_三枚金针.风陵渡口胜") || finished("sdxl_郭襄.风陵渡口.战斗胜利"))
+            {
+                return new MemoEntry("神雕侠侣", "进行中", MemoBadgeKind.Progress, "下一步：风陵渡口 → 绝情谷 / 剑魔荒冢", false);
+            }
+            return new MemoEntry("神雕侠侣", "未开启", MemoBadgeKind.Locked, "前往襄阳 / 风陵渡口开启神雕线", false);
+        }
+
+        private static MemoEntry EvaluateYitian(Func<string, bool> finished)
+        {
+            if (finished("倚天屠龙_劝说少林成功") || finished("倚天邪线_劝说少林成功"))
+            {
+                return new MemoEntry("倚天屠龙记", "已完成", MemoBadgeKind.Done, "少林金刚伏魔圈已突破（七伤拳/日月神鞭）", false);
+            }
+            if (finished("倚天屠龙_光明顶胜利") || finished("倚天屠龙_光明顶胜利2") || finished("倚天屠龙_张无忌入队"))
+            {
+                return new MemoEntry("倚天屠龙记", "进行中", MemoBadgeKind.Progress, "下一步：北京汝阳王府 → 少林三渡", false);
+            }
+            return new MemoEntry("倚天屠龙记", "未开启", MemoBadgeKind.Locked, "前往光明顶 / 蝴蝶谷开启倚天线", false);
+        }
+
+        private static MemoEntry EvaluateXiaoao(Func<string, bool> finished)
+        {
+            if (finished("笑傲江湖_吸星大法") || finished("笑傲邪_围攻黑木崖战斗3胜利"))
+            {
+                return new MemoEntry("笑傲江湖", "已完成", MemoBadgeKind.Done, "黑木崖决战已完结（日月神掌/日月心经）", false);
+            }
+            if (finished("笑傲江湖_嵩山.阻止2") || finished("笑傲江湖_嵩山.不阻止2") || finished("笑傲邪_并派大会胜利2"))
+            {
+                return new MemoEntry("笑傲江湖", "进行中", MemoBadgeKind.Progress, "下一步：黑木崖决战东方不败", false);
+            }
+            if (finished("笑傲江湖_田伯光居.胜田伯光") || finished("笑傲江湖_华山后山.剑宗4"))
+            {
+                return new MemoEntry("笑傲江湖", "进行中", MemoBadgeKind.Progress, "下一步：嵩山派 / 五岳并派大会", false);
+            }
+            return new MemoEntry("笑傲江湖", "未开启", MemoBadgeKind.Locked, "前往田伯光居 / 衡山开启笑傲线", false);
+        }
+
+        private static MemoEntry EvaluateTianlong(Func<string, bool> finished)
+        {
+            if (finished("tlbb.dy_少林寺帮助萧峰胜") || finished("tlbb.dy_少林寺3胜"))
+            {
+                return new MemoEntry("天龙八部", "已完成", MemoBadgeKind.Done, "少林寺决战已完结（萧峰/虚竹/段誉）", false);
+            }
+            if (finished("tlbb.dy_无量山洞无崖子战胜") || finished("tlbb.dy_曼陀山庄逍遥子胜") || finished("tlbb.dy_天龙寺.六脉神剑胜") || finished("tlbb.dy_丐帮总舵胜"))
+            {
+                return new MemoEntry("天龙八部", "进行中", MemoBadgeKind.Progress, "下一步：无量山洞 / 擂鼓山 → 少林寺决战", false);
+            }
+            return new MemoEntry("天龙八部", "未开启", MemoBadgeKind.Locked, "前往大理 / 无量山开启天龙线", false);
+        }
+
+        private static MemoEntry EvaluateShujian(Func<string, bool> finished)
+        {
+            if (finished("书剑恩仇录_六和塔胜"))
+            {
+                return new MemoEntry("书剑恩仇录", "已完成", MemoBadgeKind.Done, "杭州六和塔决战已完结", false);
+            }
+            if (finished("书剑恩仇录_庖丁解牛胜"))
+            {
+                return new MemoEntry("书剑恩仇录", "进行中", MemoBadgeKind.Progress, "下一步：杭州六和塔推进红花会线", false);
+            }
+            return new MemoEntry("书剑恩仇录", "未开启", MemoBadgeKind.Locked, "前往杭州 / 西域开启书剑线", false);
+        }
+
+        private static MemoEntry EvaluateXiakexing(Func<string, bool> finished)
+        {
+            if (finished("侠客行_主雪山") || finished("侠客行_石雪山1"))
+            {
+                return new MemoEntry("侠客行", "已完成", MemoBadgeKind.Done, "雪山谢烟客战已完结（控鹤功秘籍）", false);
+            }
+            if (finished("侠客行_侠客岛0"))
+            {
+                return new MemoEntry("侠客行", "进行中", MemoBadgeKind.Progress, "下一步：大雪山 / 侠客岛推进", false);
+            }
+            return new MemoEntry("侠客行", "未开启", MemoBadgeKind.Locked, "前往杭州 / 长乐帮开启侠客行线", false);
+        }
+
+        private static MemoEntry EvaluateMainStory(Func<string, bool> finished)
+        {
+            if (finished("mainStory_黑暗的阴影胜"))
+            {
+                return new MemoEntry("主线・黑暗阴影", "已完成", MemoBadgeKind.Done, "主线黑暗阴影决战已完结", false);
+            }
+            if (finished("mainStory_神秘剑客1") || finished("mainStory_黑暗的阴影1"))
+            {
+                return new MemoEntry("主线・黑暗阴影", "进行中", MemoBadgeKind.Progress, "下一步：推进襄阳 / 黑暗阴影决战", false);
+            }
+            return new MemoEntry("主线・黑暗阴影", "未开启", MemoBadgeKind.Locked, "推进主要剧情以解锁灵鹫宫等事件", false);
         }
     }
 }

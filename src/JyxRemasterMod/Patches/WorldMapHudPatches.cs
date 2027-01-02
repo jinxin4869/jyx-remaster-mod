@@ -386,23 +386,59 @@ namespace JyxRemasterMod.Patches
             int detailSize = UiTextScaleCalculator.ComputeScaledFontSize(14, scaleMode, 13, 18);
             int badgeSize = UiTextScaleCalculator.ComputeScaledFontSize(13, scaleMode, 12, 16);
 
-            // Left column: 剧情与武道进度 (x = 0 .. 442)
+            // Left column: 剧情与武道进度 (x = 0 .. 442) with scrollable storyline list + pinned Shaolin/Wudang checklist
             Transform leftCol = CreateColumnContainer(bodyTr, layer, "LeftCol", 0f, 442f);
             float leftY = 0f;
-            CreateSectionHeader(leftCol, layer, uiFont, "剧情与武道进度", headSize, ModTheme.InkTextPrimary, leftY);
+            CreateSectionHeader(leftCol, layer, uiFont, "剧情与武道进度（可滚动）", headSize, ModTheme.InkTextPrimary, leftY);
             leftY -= 36f;
 
+            // Scrollable viewport (236px tall so 3.2 cards show clearly and mouse wheel scrolls smoothly)
+            const float scrollHeight = 236f;
+            GameObject scrollObj = new GameObject("StoryScrollView", typeof(RectTransform), typeof(Image), typeof(Mask), typeof(ScrollRect));
+            scrollObj.layer = layer;
+            scrollObj.transform.SetParent(leftCol, false);
+            RectTransform scrollRt = scrollObj.GetComponent<RectTransform>();
+            scrollRt.anchorMin = new Vector2(0f, 1f);
+            scrollRt.anchorMax = new Vector2(1f, 1f);
+            scrollRt.pivot = new Vector2(0.5f, 1f);
+            scrollRt.anchoredPosition = new Vector2(0f, leftY);
+            scrollRt.sizeDelta = new Vector2(0f, scrollHeight);
+
+            Image scrollMaskImg = scrollObj.GetComponent<Image>();
+            scrollMaskImg.sprite = ModTheme.GetSolidSprite();
+            scrollMaskImg.color = new Color(1f, 1f, 1f, 0.01f);
+            Mask mask = scrollObj.GetComponent<Mask>();
+            mask.showMaskGraphic = false;
+
+            GameObject contentObj = new GameObject("Content", typeof(RectTransform));
+            contentObj.layer = layer;
+            contentObj.transform.SetParent(scrollObj.transform, false);
+            RectTransform contentRt = contentObj.GetComponent<RectTransform>();
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.anchoredPosition = Vector2.zero;
+
+            float innerY = 0f;
             for (int i = 0; i < entries.Length; i++)
             {
                 if (!entries[i].IsHiddenBossSection)
                 {
-                    CreateEntryCard(leftCol, layer, uiFont, entries[i], titleSize, detailSize, badgeSize, leftY);
-                    leftY -= 72f;
+                    CreateEntryCard(contentObj.transform, layer, uiFont, entries[i], titleSize, detailSize, badgeSize, innerY);
+                    innerY -= 72f;
                 }
             }
+            contentRt.sizeDelta = new Vector2(0f, Mathf.Max(scrollHeight, Mathf.Abs(innerY)));
 
-            // Classic vanilla Shaolin / Wudang per-round stat-up & challenge checklist
-            leftY -= 2f;
+            ScrollRect sr = scrollObj.GetComponent<ScrollRect>();
+            sr.content = contentRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 40f;
+
+            // Classic vanilla Shaolin / Wudang per-round stat-up & challenge checklist pinned below scroll list
+            leftY -= (scrollHeight + 8f);
             CreateHorizontalRule(leftCol, layer, leftY);
             leftY -= 10f;
             CreateVanillaSectChecklistCard(leftCol, layer, uiFont, detailSize, leftY);
