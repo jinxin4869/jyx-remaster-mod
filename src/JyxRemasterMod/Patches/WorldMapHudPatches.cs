@@ -397,14 +397,14 @@ namespace JyxRemasterMod.Patches
                 if (!entries[i].IsHiddenBossSection)
                 {
                     CreateEntryCard(leftCol, layer, uiFont, entries[i], titleSize, detailSize, badgeSize, leftY);
-                    leftY -= 80f;
+                    leftY -= 72f;
                 }
             }
 
             // Classic vanilla Shaolin / Wudang per-round stat-up & challenge checklist
-            leftY -= 4f;
+            leftY -= 2f;
             CreateHorizontalRule(leftCol, layer, leftY);
-            leftY -= 12f;
+            leftY -= 10f;
             CreateVanillaSectChecklistCard(leftCol, layer, uiFont, detailSize, leftY);
 
             // Subtle vertical gold divider at center (x = 460)
@@ -432,16 +432,16 @@ namespace JyxRemasterMod.Patches
                 if (entries[i].IsHiddenBossSection)
                 {
                     CreateEntryCard(rightCol, layer, uiFont, entries[i], titleSize, detailSize, badgeSize, rightY);
-                    rightY -= 80f;
+                    rightY -= 72f;
                 }
             }
 
-            // Current-round quick overview card at bottom-right
-            rightY -= 6f;
+            // Current-round quick overview card at bottom-right (fits cleanly inside 380px panel height)
+            rightY -= 2f;
             CreateHorizontalRule(rightCol, layer, rightY);
-            rightY -= 12f;
+            rightY -= 10f;
             CreatePerRoundChecklistCard(rightCol, layer, uiFont, detailSize, rightY);
-            rightY -= 78f;
+            rightY -= 68f;
             CreateRoundSummaryCard(rightCol, layer, uiFont, titleSize, detailSize, rightY);
         }
 
@@ -462,7 +462,7 @@ namespace JyxRemasterMod.Patches
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(0f, y);
-            rt.sizeDelta = new Vector2(0f, 70f);
+            rt.sizeDelta = new Vector2(0f, 62f);
 
             Image bg = card.GetComponent<Image>();
             bg.sprite = ModTheme.GetSolidSprite();
@@ -530,7 +530,7 @@ namespace JyxRemasterMod.Patches
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(0f, y);
-            rt.sizeDelta = new Vector2(0f, 70f);
+            rt.sizeDelta = new Vector2(0f, 62f);
 
             Image bg = card.GetComponent<Image>();
             bg.sprite = ModTheme.GetSolidSprite();
@@ -639,7 +639,7 @@ namespace JyxRemasterMod.Patches
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(0f, y);
-            rt.sizeDelta = new Vector2(0f, 70f);
+            rt.sizeDelta = new Vector2(0f, 62f);
 
             Image bg = row.GetComponent<Image>();
             bg.sprite = ModTheme.GetSolidSprite();
@@ -734,7 +734,7 @@ namespace JyxRemasterMod.Patches
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(0f, y);
-            rt.sizeDelta = new Vector2(0f, 118f);
+            rt.sizeDelta = new Vector2(0f, 98f);
 
             Image bg = card.GetComponent<Image>();
             bg.sprite = ModTheme.GetSolidSprite();

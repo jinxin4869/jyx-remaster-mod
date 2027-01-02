@@ -80,7 +80,7 @@ namespace JyxRemasterMod.Patches
             int layer = tab.gameObject.layer;
             Font uiFont = FindFont(panel);
 
-            // Hide raw unclickable text wall (keep object alive so vanilla Refresh writes cleanly)
+            // Hide raw unclickable text wall & sibling scrollbar (keep object alive so vanilla Refresh writes cleanly)
             if (panel.ChengjiuTextObj != null)
             {
                 panel.ChengjiuTextObj.SetActive(false);
@@ -88,6 +88,14 @@ namespace JyxRemasterMod.Patches
                 if (parentScroll != null && parentScroll != tab)
                 {
                     parentScroll.gameObject.SetActive(false);
+                }
+            }
+            for (int i = 0; i < tab.childCount; i++)
+            {
+                Transform ch = tab.GetChild(i);
+                if (ch.name.IndexOf("Scrollbar", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    ch.gameObject.SetActive(false);
                 }
             }
 
@@ -101,14 +109,23 @@ namespace JyxRemasterMod.Patches
                 rrt.anchorMin = new Vector2(0.5f, 0.5f);
                 rrt.anchorMax = new Vector2(0.5f, 0.5f);
                 rrt.pivot = new Vector2(0.5f, 0.5f);
-                // Occupies the right-hand main body area next to 完成度 text on the left
-                rrt.anchoredPosition = new Vector2(110f, -20f);
-                rrt.sizeDelta = new Vector2(680f, 348f);
+                // Shifted right clear of the vanilla left description column and inside the Xuan-paper frame
+                rrt.anchoredPosition = new Vector2(148f, -22f);
+                rrt.sizeDelta = new Vector2(616f, 342f);
                 rootTf = rootObj.transform;
 
                 CreateFilterRow(rootTf, layer, uiFont, panel);
                 CreateScrollArea(rootTf, layer);
                 CreateDetailCard(rootTf, layer, uiFont);
+            }
+            else
+            {
+                RectTransform rrt = rootTf.GetComponent<RectTransform>();
+                if (rrt != null)
+                {
+                    rrt.anchoredPosition = new Vector2(148f, -22f);
+                    rrt.sizeDelta = new Vector2(616f, 342f);
+                }
             }
 
             List<AchRowData> allRows = CollectAchievements();
@@ -127,7 +144,7 @@ namespace JyxRemasterMod.Patches
             rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
             rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(680f, 32f);
+            rt.sizeDelta = new Vector2(616f, 32f);
 
             string[] labels = { "全部", "未获得", "已获得" };
             AchievementFilterMode[] modes =
@@ -214,7 +231,7 @@ namespace JyxRemasterMod.Patches
             vrt.anchorMax = new Vector2(0.5f, 1f);
             vrt.pivot = new Vector2(0.5f, 1f);
             vrt.anchoredPosition = new Vector2(0f, -38f);
-            vrt.sizeDelta = new Vector2(680f, 212f);
+            vrt.sizeDelta = new Vector2(616f, 206f);
 
             Image vBg = viewport.GetComponent<Image>();
             vBg.sprite = ModTheme.GetSolidSprite();
@@ -254,7 +271,7 @@ namespace JyxRemasterMod.Patches
             crt.anchorMax = new Vector2(0.5f, 0f);
             crt.pivot = new Vector2(0.5f, 0f);
             crt.anchoredPosition = Vector2.zero;
-            crt.sizeDelta = new Vector2(680f, 90f);
+            crt.sizeDelta = new Vector2(616f, 88f);
 
             Image bg = card.GetComponent<Image>();
             bg.sprite = ModTheme.GetSolidSprite();
@@ -269,24 +286,27 @@ namespace JyxRemasterMod.Patches
             RectTransform trt = titleObj.GetComponent<RectTransform>();
             trt.anchorMin = new Vector2(0f, 1f);
             trt.anchorMax = new Vector2(1f, 1f);
-            trt.pivot = new Vector2(0f, 1f);
-            trt.offsetMin = new Vector2(14f, -30f);
-            trt.offsetMax = new Vector2(-14f, -8f);
+            trt.pivot = new Vector2(0.5f, 1f);
+            trt.anchoredPosition = new Vector2(0f, -8f);
+            trt.sizeDelta = new Vector2(-28f, 24f);
             Text titleTxt = titleObj.GetComponent<Text>();
             if (uiFont != null) titleTxt.font = uiFont;
             titleTxt.fontSize = 17;
             titleTxt.fontStyle = FontStyle.Bold;
             titleTxt.color = ModTheme.CinnabarHeading;
             titleTxt.alignment = TextAnchor.MiddleLeft;
+            titleTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            titleTxt.verticalOverflow = VerticalWrapMode.Overflow;
 
             GameObject bodyObj = new GameObject(DetailTextName, typeof(RectTransform), typeof(Text));
             bodyObj.layer = layer;
             bodyObj.transform.SetParent(card.transform, false);
             RectTransform brt = bodyObj.GetComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0f, 0f);
+            brt.anchorMin = new Vector2(0f, 1f);
             brt.anchorMax = new Vector2(1f, 1f);
-            brt.offsetMin = new Vector2(14f, 8f);
-            brt.offsetMax = new Vector2(-14f, -32f);
+            brt.pivot = new Vector2(0.5f, 1f);
+            brt.anchoredPosition = new Vector2(0f, -34f);
+            brt.sizeDelta = new Vector2(-28f, 48f);
             Text bodyTxt = bodyObj.GetComponent<Text>();
             if (uiFont != null) bodyTxt.font = uiFont;
             bodyTxt.fontSize = 15;
@@ -353,11 +373,11 @@ namespace JyxRemasterMod.Patches
             const float rowH = 30f;
             const float padX = 8f;
             const float padY = 6f;
-            const float colW = 328f;
+            const float colW = 296f;
             int totalRows = (filtered.Count + cols - 1) / cols;
 
             RectTransform crt = content.GetComponent<RectTransform>();
-            float totalH = Mathf.Max(212f, padY * 2f + totalRows * (rowH + 4f));
+            float totalH = Mathf.Max(206f, padY * 2f + totalRows * (rowH + 4f));
             crt.sizeDelta = new Vector2(0f, totalH);
 
             for (int i = 0; i < filtered.Count; i++)
