@@ -131,6 +131,7 @@ namespace JyxRemasterMod.Patches
             RectTransform crt = confirmBtn.GetComponent<RectTransform>();
             RectTransform rt = clone.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
+            rt.SetSiblingIndex(confirmBtn.transform.GetSiblingIndex());
             rt.anchorMin = crt.anchorMin;
             rt.anchorMax = crt.anchorMax;
             rt.pivot = crt.pivot;
