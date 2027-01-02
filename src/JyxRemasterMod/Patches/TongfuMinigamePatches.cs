@@ -49,6 +49,7 @@ namespace JyxRemasterMod.Patches
         private static RectTransform _dodgeBarFill;
         private static float _dodgeBarWidth;
         private static bool _dodgeBriefingOpen;
+        private static bool _dodgeStarted;
         private static bool _dodgeFinished;
         private static float _dodgeFinalElapsed;
 
@@ -246,10 +247,16 @@ namespace JyxRemasterMod.Patches
             }
 
             _dodgeFinished = false;
+            _dodgeStarted = false;
             _dodgeFinalElapsed = 0f;
             _dodgeBriefingOpen = true;
+            if (DodgeStartTimeField != null)
+            {
+                DodgeStartTimeField.SetValue(null, Time.time);
+            }
             NormalizeDodgePlayerScale(__instance);
             EnsureDodgeUi(__instance);
+            UpdateDodgeHud(0f, false);
         }
 
         private static void NormalizeDodgePlayerScale(DodgeUI instance)
@@ -305,18 +312,46 @@ namespace JyxRemasterMod.Patches
                 CloseDodgeBriefing();
                 return false;
             }
+            _dodgeStarted = true;
+            _dodgeFinished = false;
+            if (DodgeStartTimeField != null)
+            {
+                DodgeStartTimeField.SetValue(null, Time.time);
+            }
+            return true;
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(DodgeUI), "OnTriggerEnter2D")]
+        private static bool DodgeTriggerGuardPrefix(DodgeUI __instance)
+        {
+            // Block any accidental collision on zhu (type == -1) before the player actually starts or after GameOver.
+            if (__instance != null
+                && __instance.type == -1
+                && Plugin.OverrideConfig.EnableTongfuMinigameUi.Value
+                && (_dodgeBriefingOpen || !_dodgeStarted || _dodgeFinished))
+            {
+                return false;
+            }
             return true;
         }
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(DodgeUI), "GameOver")]
-        private static void DodgeGameOverPrefix()
+        private static bool DodgeGameOverPrefix()
         {
-            if (_dodgeFinished) return;
+            // Guard against premature GameOver before active play begins (e.g. lingering static startTime = 0f).
+            if (Plugin.OverrideConfig.EnableTongfuMinigameUi.Value
+                && (_dodgeBriefingOpen || !_dodgeStarted || _dodgeFinished))
+            {
+                return false;
+            }
             float startTime = DodgeStartTimeField != null ? (float)DodgeStartTimeField.GetValue(null) : Time.time;
             _dodgeFinalElapsed = Mathf.Max(0f, Time.time - startTime);
             _dodgeFinished = true;
+            _dodgeStarted = false;
             UpdateDodgeHud(_dodgeFinalElapsed, true);
+            return true;
         }
 
         [HarmonyPostfix]
