@@ -179,6 +179,61 @@ namespace JyxRemasterMod.Patches
         // =====================================================================
         // 1. 佟湘玉・轻功 (DodgeUI)
         // =====================================================================
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(DodgeUI), "RandomItem")]
+        private static bool DodgeRandomItemPrefix(string[] names, ref Item __result)
+        {
+            if (names == null
+                || names.Length == 0
+                || RuntimeData.Instance == null
+                || !Plugin.OverrideConfig.EnableTongfuUniquePriority.Value)
+            {
+                return true;
+            }
+
+            if (RuntimeData.Instance.KeyValues == null)
+            {
+                return true;
+            }
+
+            if (!RuntimeData.Instance.KeyValues.ContainsKey("_tfkz"))
+            {
+                RuntimeData.Instance.KeyValues.Add("_tfkz", string.Empty);
+            }
+
+            HashSet<string> acquired = TongfuMinigameLogic.ParseAcquiredUniqueItems(GetCurrentTfkz());
+            int weight = Plugin.OverrideConfig.LeizhenSwordDropWeight.Value;
+            List<string> pool = TongfuMinigameLogic.BuildWeightedDodgePool(names, acquired, true, weight);
+            if (pool.Count == 0)
+            {
+                return true;
+            }
+
+            string picked = pool[UnityEngine.Random.Range(0, pool.Count)];
+            Item item = ResourceManager.Get<Item>(picked);
+            if (item == null)
+            {
+                return true;
+            }
+
+            if (TongfuMinigameLogic.DodgeUniqueItems.Contains(item.Name))
+            {
+                RuntimeData.Instance.KeyValues["_tfkz"] = RuntimeData.Instance.KeyValues["_tfkz"] + "#" + item.Name;
+            }
+
+            if (Plugin.Log != null)
+            {
+                Plugin.Log.LogInfo(string.Format(
+                    "[TongfuDodge] Weighted pick '{0}' (poolSize={1}, leizhenWeight={2})",
+                    item.Name,
+                    pool.Count,
+                    weight));
+            }
+
+            __result = item;
+            return false;
+        }
+
         [HarmonyPostfix]
         [HarmonyPatch(typeof(DodgeUI), "Start")]
         private static void DodgeStartPostfix(DodgeUI __instance)

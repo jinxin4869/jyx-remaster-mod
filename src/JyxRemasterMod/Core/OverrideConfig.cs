@@ -103,6 +103,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableEquipmentSixSlots { get; }
         public ConfigEntry<bool> EnableTongfuMinigameUi { get; }
         public ConfigEntry<bool> EnableAutoDiceRoller { get; }
+        public ConfigEntry<bool> EnableTongfuUniquePriority { get; }
+        public ConfigEntry<int> LeizhenSwordDropWeight { get; }
 
         public string ModRootPath { get; }
 
@@ -633,6 +635,18 @@ namespace JyxRemasterMod.Core
                 "EnableAutoDiceRoller",
                 true,
                 "[UI] Add a World A Auto-Dice Roller pill next to the RollRoleUI dice button with 10-stat theoretical min/max ranges, AND/OR targets, and Top 3 kept candidates.");
+
+            EnableTongfuUniquePriority = config.Bind(
+                "QualityOfLife",
+                "EnableTongfuUniquePriority",
+                true,
+                "[Tongfu] Prioritize unowned _tfkz unique items over consumables inside DodgeUI reward rolls.");
+
+            LeizhenSwordDropWeight = config.Bind(
+                "QualityOfLife",
+                "LeizhenSwordDropWeight",
+                3,
+                "[Tongfu] Drop weight multiplier for 雷震剑法秘籍 in the 14-16s DodgeUI tier (range 1..10; vanilla=1, default=3 -> 25% among 10 unowned uniques).");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

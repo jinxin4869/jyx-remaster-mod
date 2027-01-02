@@ -73,6 +73,7 @@ namespace JyxRemasterMod.Tests
             Run("AutoDiceRollerLogic mirrors vanilla +10x3 and +1x10 (+40 total pool) formula", TestAutoDiceBonusPool);
             Run("AutoDiceRollerLogic flags impossible targets above base+40", TestAutoDiceImpossibleTargets);
             Run("AutoDiceRollerLogic supports AND/OR matching and keeps Top 3 candidates", TestAutoDiceSimulateTop3);
+            Run("TongfuMinigameLogic prioritizes unowned uniques and weights 雷震剑法秘籍 at 3x", TestTongfuWeightedPool);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -1073,6 +1074,26 @@ namespace JyxRemasterMod.Tests
             int[] anyTargets = { 43, -1, 50, -1, -1, -1, -1, -1, -1, -1 };
             AutoDiceSimulationResult anyRes = AutoDiceRollerLogic.Simulate(baseStats, anyTargets, AutoDiceMatchMode.Any, 1000, new Random(7));
             Assert(anyRes.MatchedExact && (anyRes.TopCandidates[0].Stats[0] >= 43 || anyRes.TopCandidates[0].Stats[2] >= 50), "OR mode should match easily");
+        }
+
+        private static void TestTongfuWeightedPool()
+        {
+            string[] tier14 = TongfuMinigameLogic.DodgeTiers[2].Items; // 2 consumables + 10 uniques
+            HashSet<string> none = new HashSet<string>();
+            List<string> pool = TongfuMinigameLogic.BuildWeightedDodgePool(tier14, none, true, 3);
+            Assert(pool.Count == 12, "10 unowned uniques with 雷震剑法秘籍 at 3x must produce pool size 12");
+            Assert(!pool.Contains("生生造化丹") && !pool.Contains("冬虫夏草"), "Consumables must be excluded when unowned uniques remain");
+            int leizhenCount = 0;
+            for (int i = 0; i < pool.Count; i++)
+            {
+                if (pool[i] == TongfuMinigameLogic.LeizhenSwordManualName) leizhenCount++;
+            }
+            Assert(leizhenCount == 3, "雷震剑法秘籍 must appear exactly 3 times (3/12 = 25%)");
+
+            HashSet<string> allUniques = new HashSet<string>(TongfuMinigameLogic.DodgeUniqueItems);
+            List<string> fallback = TongfuMinigameLogic.BuildWeightedDodgePool(tier14, allUniques, true, 3);
+            Assert(fallback.Count == 2 && fallback.Contains("生生造化丹") && fallback.Contains("冬虫夏草"),
+                "Once all uniques are owned, pool must fall back cleanly to consumables");
         }
     }
 }

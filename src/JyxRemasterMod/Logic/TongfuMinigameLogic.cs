@@ -201,5 +201,61 @@ namespace JyxRemasterMod.Logic
             }
             return string.Join("  ·  ", tokens.ToArray());
         }
+
+        public const string LeizhenSwordManualName = "雷震剑法秘籍";
+
+        /// <summary>
+        /// Builds the weighted DodgeUI reward pool:
+        /// - When prioritizeUniques is true and at least one unowned unique exists in candidates,
+        ///   consumables are excluded so the run always awards an unowned unique.
+        /// - Applies leizhenWeight (clamped 1..10) to 雷震剑法秘籍 when it is in the active pool.
+        /// </summary>
+        public static List<string> BuildWeightedDodgePool(
+            string[] candidates,
+            HashSet<string> acquired,
+            bool prioritizeUniques,
+            int leizhenWeight)
+        {
+            List<string> pool = new List<string>();
+            if (candidates == null || candidates.Length == 0)
+            {
+                return pool;
+            }
+
+            List<string> unownedUniques = new List<string>();
+            List<string> fallbackAll = new List<string>();
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                string name = candidates[i];
+                if (string.IsNullOrEmpty(name)) continue;
+
+                bool isUnique = DodgeUniqueItems.Contains(name);
+                bool owned = acquired != null && acquired.Contains(name);
+                if (isUnique && !owned)
+                {
+                    unownedUniques.Add(name);
+                    fallbackAll.Add(name);
+                }
+                else if (!isUnique)
+                {
+                    fallbackAll.Add(name);
+                }
+            }
+
+            List<string> active = (prioritizeUniques && unownedUniques.Count > 0) ? unownedUniques : fallbackAll;
+            int clampedWeight = Math.Max(1, Math.Min(10, leizhenWeight));
+
+            for (int i = 0; i < active.Count; i++)
+            {
+                string name = active[i];
+                int copies = string.Equals(name, LeizhenSwordManualName, StringComparison.Ordinal) ? clampedWeight : 1;
+                for (int c = 0; c < copies; c++)
+                {
+                    pool.Add(name);
+                }
+            }
+
+            return pool;
+        }
     }
 }
