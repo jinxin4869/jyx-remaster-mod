@@ -945,6 +945,12 @@ namespace JyxRemasterMod.Tests
             Assert(items[2].Label == "宇文逸・纯阳" && items[2].Completed, "宇文逸・纯阳 should be completed");
             Assert(items[4].Label == "葵花三连战" && !items[4].Completed, "葵花三连战 should be pending");
             Assert(items[5].Label == "东方未明" && items[5].Completed, "东方未明 should be completed via good route");
+
+            WorldMapMemoLogic.RoundChallengeItem[] sect = WorldMapMemoLogic.BuildVanillaSectChecklist(
+                k => k == "original_少林.木人巷胜简单模式" || k == "original_武当.张三丰胜");
+            Assert(sect.Length == 4, "Must return 4 vanilla Shaolin/Wudang checklist entries");
+            Assert(sect[0].Completed && !sect[1].Completed && !sect[2].Completed && sect[3].Completed,
+                "Vanilla Shaolin/Wudang normal & easy win keys must both count as completed");
         }
 
         private static void TestAchievementHintLogic()

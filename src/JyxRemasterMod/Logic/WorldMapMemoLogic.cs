@@ -168,6 +168,18 @@ namespace JyxRemasterMod.Logic
             };
         }
 
+        public static RoundChallengeItem[] BuildVanillaSectChecklist(Func<string, bool> hasStoryFinished)
+        {
+            Func<string, bool> finished = hasStoryFinished ?? (_ => false);
+            return new[]
+            {
+                new RoundChallengeItem("少林・木人巷", finished("original_少林.木人巷胜") || finished("original_少林.木人巷胜简单模式")),
+                new RoundChallengeItem("少林・铜人巷", finished("original_少林.铜人巷胜") || finished("original_少林.铜人巷胜简单模式")),
+                new RoundChallengeItem("武当・七截阵", finished("original_武当.七截阵胜") || finished("original_武当.七截阵胜简单模式")),
+                new RoundChallengeItem("武当・张三丰", finished("original_武当.张三丰胜") || finished("original_武当.张三丰胜简单模式"))
+            };
+        }
+
         private static MemoEntry EvaluateLudingji(Func<string, bool> finished)
         {
             if (finished("鹿鼎记_神龙教当教主")

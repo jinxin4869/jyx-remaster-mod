@@ -401,6 +401,12 @@ namespace JyxRemasterMod.Patches
                 }
             }
 
+            // Classic vanilla Shaolin / Wudang per-round stat-up & challenge checklist
+            leftY -= 4f;
+            CreateHorizontalRule(leftCol, layer, leftY);
+            leftY -= 12f;
+            CreateVanillaSectChecklistCard(leftCol, layer, uiFont, detailSize, leftY);
+
             // Subtle vertical gold divider at center (x = 460)
             GameObject vDiv = new GameObject("VerticalDivider", typeof(RectTransform), typeof(Image));
             vDiv.layer = layer;
@@ -497,6 +503,73 @@ namespace JyxRemasterMod.Patches
                 crt.pivot = new Vector2(0f, 1f);
                 crt.anchoredPosition = new Vector2(10f + col * 142f, -25f - row * 21f);
                 crt.sizeDelta = new Vector2(138f, 19f);
+
+                Text ct = cell.GetComponent<Text>();
+                if (uiFont != null) ct.font = uiFont;
+                ct.supportRichText = true;
+                ct.fontSize = Math.Max(12, fontSize - 1);
+                ct.color = ModTheme.InkTextPrimary;
+                ct.text = it.Completed
+                    ? string.Format("<color=#225C44>■</color> {0}", it.Label)
+                    : string.Format("<color=#9E2B22>□</color> {0}", it.Label);
+            }
+        }
+
+        private static void CreateVanillaSectChecklistCard(Transform parent, int layer, Font uiFont, int fontSize, float y)
+        {
+            WorldMapMemoLogic.RoundChallengeItem[] items = WorldMapMemoLogic.BuildVanillaSectChecklist(
+                key => RuntimeData.Instance != null
+                    && RuntimeData.Instance.KeyValues != null
+                    && RuntimeData.Instance.KeyValues.ContainsKey(key));
+
+            GameObject card = new GameObject("VanillaSectChecklistCard", typeof(RectTransform), typeof(Image));
+            card.layer = layer;
+            card.transform.SetParent(parent, false);
+            RectTransform rt = card.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(0f, y);
+            rt.sizeDelta = new Vector2(0f, 70f);
+
+            Image bg = card.GetComponent<Image>();
+            bg.sprite = ModTheme.GetSolidSprite();
+            bg.color = new Color(ModTheme.XuanPaperSub.r, ModTheme.XuanPaperSub.g, ModTheme.XuanPaperSub.b, 0.90f);
+            Outline ol = card.AddComponent<Outline>();
+            ol.effectColor = ModTheme.GoldInner;
+            ol.effectDistance = new Vector2(1f, -1f);
+
+            GameObject hdrObj = new GameObject("Header", typeof(RectTransform), typeof(Text));
+            hdrObj.layer = layer;
+            hdrObj.transform.SetParent(card.transform, false);
+            RectTransform hrt = hdrObj.GetComponent<RectTransform>();
+            hrt.anchorMin = new Vector2(0f, 1f);
+            hrt.anchorMax = new Vector2(1f, 1f);
+            hrt.pivot = new Vector2(0f, 1f);
+            hrt.offsetMin = new Vector2(10f, -22f);
+            hrt.offsetMax = new Vector2(-10f, -4f);
+            Text ht = hdrObj.GetComponent<Text>();
+            if (uiFont != null) ht.font = uiFont;
+            ht.text = "经典门派试炼（少林 / 武当）";
+            ht.fontSize = Math.Max(13, fontSize - 1);
+            ht.fontStyle = FontStyle.Bold;
+            ht.color = ModTheme.InkTextPrimary;
+
+            for (int i = 0; i < items.Length; i++)
+            {
+                int col = i % 2;
+                int row = i / 2;
+                WorldMapMemoLogic.RoundChallengeItem it = items[i];
+
+                GameObject cell = new GameObject("SectItem_" + i, typeof(RectTransform), typeof(Text));
+                cell.layer = layer;
+                cell.transform.SetParent(card.transform, false);
+                RectTransform crt = cell.GetComponent<RectTransform>();
+                crt.anchorMin = new Vector2(0f, 1f);
+                crt.anchorMax = new Vector2(0f, 1f);
+                crt.pivot = new Vector2(0f, 1f);
+                crt.anchoredPosition = new Vector2(12f + col * 212f, -26f - row * 21f);
+                crt.sizeDelta = new Vector2(204f, 19f);
 
                 Text ct = cell.GetComponent<Text>();
                 if (uiFont != null) ct.font = uiFont;
