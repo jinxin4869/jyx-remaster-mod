@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using System.Xml;
 using HarmonyLib;
 using JyGame;
@@ -9,13 +11,20 @@ using UnityEngine.UI;
 namespace JyxRemasterMod.Patches
 {
     /// <summary>
-    /// v0.9.48/v0.9.53 Zhenlongqiju (擂鼓山) Retry-Same-Floor Button directly on BattleResultPanel
-    /// + updated Wu Yazi dialogue/hint explaining the retry option without needing to restart the game.
+    /// v0.9.55 Zhenlongqiju (擂鼓山) Retry-Same-Floor Button directly on BattleResultPanel:
+    /// - Claims ONLY Canzhang (残章) immediately into GlobalData on win.
+    /// - Defers equipment, items, money, EXP, and Yuanbao until the player clicks "确定".
+    /// - Clicking "重打本层（保留残章）" discards pending non-Canzhang rewards and re-enters the same floor.
+    /// - Updates Wu Yazi intro/ask dialogue to explain the retry button cleanly.
     /// </summary>
     [HarmonyPatch]
     internal static class ZhenlongRetryPatches
     {
         private const string RetryButtonName = "JyxMod_ZhenlongRetryBtn";
+        private static readonly FieldInfo BattleFieldBattleField = AccessTools.Field(typeof(BattleField), "_battle");
+
+        private static BonusLogic _pendingZhenlongBonus;
+        private static Battle _pendingZhenlongBattle;
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(AssetBundleManager), nameof(AssetBundleManager.GetXml))]
@@ -77,6 +86,116 @@ namespace JyxRemasterMod.Patches
             }
         }
 
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(BonusLogic), nameof(BonusLogic.Run))]
+        private static bool DeferZhenlongBonusRunPrefix(BonusLogic __instance)
+        {
+            if (__instance == null
+                || RuntimeData.Instance == null
+                || RuntimeData.Instance.gameEngine == null
+                || RuntimeData.Instance.gameEngine.battleType != BattleType.Zhenlongqiju)
+            {
+                return true;
+            }
+
+            // Defer equipment, items, money, EXP, and Yuanbao until "确定" is clicked.
+            // Claim ONLY Canzhang immediately into GlobalData (shared across saves & rounds).
+            _pendingZhenlongBonus = __instance;
+            _pendingZhenlongBattle = null;
+
+            bool claimedAnyCanzhang = false;
+            if (__instance.Items != null)
+            {
+                for (int i = 0; i < __instance.Items.Count; i++)
+                {
+                    ItemInstance item = __instance.Items[i];
+                    if (item != null && item.Type == ItemType.Canzhang)
+                    {
+                        string canzhangSkill = item.CanzhangSkill;
+                        if (!string.IsNullOrEmpty(canzhangSkill))
+                        {
+                            GlobalData.AddSkillMaxLevel(canzhangSkill, 1, string.Empty);
+                            claimedAnyCanzhang = true;
+                        }
+                    }
+                }
+            }
+
+            if (claimedAnyCanzhang)
+            {
+                GlobalData.Save();
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayEffect("音效.升级");
+                }
+            }
+
+            return false;
+        }
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(BattleField), nameof(BattleField.OnBattleResultConfirm))]
+        private static void CommitPendingZhenlongBonusPrefix(BattleField __instance)
+        {
+            BonusLogic bonus = _pendingZhenlongBonus;
+            Battle battle = _pendingZhenlongBattle;
+            if (battle == null && __instance != null && BattleFieldBattleField != null)
+            {
+                battle = BattleFieldBattleField.GetValue(__instance) as Battle;
+            }
+
+            _pendingZhenlongBonus = null;
+            _pendingZhenlongBattle = null;
+
+            if (bonus == null)
+            {
+                return;
+            }
+
+            if (battle != null && battle.Roles != null)
+            {
+                int kills = 0;
+                for (int i = 0; i < battle.Roles.Count; i++)
+                {
+                    BattleRole br = battle.Roles[i];
+                    if (br == null) continue;
+                    if (br.Team == 1)
+                    {
+                        if (br.role != null)
+                        {
+                            br.role.AddExp(bonus.Exp);
+                        }
+                    }
+                    else
+                    {
+                        kills++;
+                    }
+                }
+                if (kills > 0)
+                {
+                    GlobalData.ParamAdd("total_kill", kills);
+                }
+            }
+
+            if (bonus.Items != null && RuntimeData.Instance != null)
+            {
+                for (int i = 0; i < bonus.Items.Count; i++)
+                {
+                    ItemInstance item = bonus.Items[i];
+                    if (item != null && item.Type != ItemType.Canzhang)
+                    {
+                        RuntimeData.Instance.addItem(item);
+                    }
+                }
+            }
+
+            if (RuntimeData.Instance != null)
+            {
+                RuntimeData.Instance.Money += bonus.Money;
+                RuntimeData.Instance.Yuanbao += bonus.Yuanbao;
+            }
+        }
+
         [HarmonyPostfix]
         [HarmonyPatch(typeof(BattleField), nameof(BattleField.ShowBattleResult))]
         private static void ShowRetryButtonOnZhenlongWinPostfix(BattleField __instance, bool win)
@@ -84,6 +203,16 @@ namespace JyxRemasterMod.Patches
             if (__instance == null || __instance.battleResultObj == null)
             {
                 return;
+            }
+
+            if (win && _pendingZhenlongBonus != null && BattleFieldBattleField != null)
+            {
+                _pendingZhenlongBattle = BattleFieldBattleField.GetValue(__instance) as Battle;
+            }
+            else if (!win)
+            {
+                _pendingZhenlongBonus = null;
+                _pendingZhenlongBattle = null;
             }
 
             Transform existing = __instance.battleResultObj.transform.FindChild(RetryButtonName);
@@ -253,6 +382,10 @@ namespace JyxRemasterMod.Patches
 
         private static void OnRetryClicked()
         {
+            // Discard pending equipment, items, money, EXP, and Yuanbao (Canzhang were already saved).
+            _pendingZhenlongBonus = null;
+            _pendingZhenlongBattle = null;
+
             if (RuntimeData.Instance != null && RuntimeData.Instance.gameEngine != null)
             {
                 RuntimeData.Instance.gameEngine.SwitchGameScene("zhenlongqiju", string.Empty);
