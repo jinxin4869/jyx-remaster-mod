@@ -39,6 +39,11 @@ namespace JyxRemasterMod.Tests
             Run("TianguanRewardLogic falls back cleanly when all 5 Tianguan tokens are already owned", TestTianguanAllOwnedFallback);
             Run("TrialRolesRewardLogic counts unique non-empty trial roles ignoring vanilla leading '#'", TestTrialRolesUniqueCount);
             Run("TrialRolesRewardLogic accumulates rewards across all reached tiers (3/6/9/12/15/20+)", TestTrialRolesCumulativeRewards);
+            Run("SaberExpansionCatalog defines 4 new saber skills covering Yang/Yin/Neutral, 1 internal art, and 5 Canzhangs", TestSaberSkillAndInternalCatalog);
+            Run("SaberExpansionCatalog defines 5 new equipment items and 6 custom icons with safe vanilla fallbacks", TestSaberEquipmentAndIconFallbacks);
+            Run("SaberExpansionCatalog defines 4 new Aoyis including 鸳鸯刀法's 绝学.仁者无敌", TestSaberAoyisAndRebalance);
+            Run("SaberExpansionCatalog gates Daohuang trial at Rank 10 (VIP2+) and matches Tianguan saber towers", TestSaberAcquisitionGates);
+            Run("SaberExpansionCatalog covers all 7 audited underperformer vanilla skills cleanly", TestUnderperformerRebalanceCatalog);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -450,6 +455,93 @@ namespace JyxRemasterMod.Tests
             string[] all20 = TrialRolesRewardLogic.GetCumulativeRewardItems(20);
             Assert(all20.Length == 13 && all20[0] == "王母蟠桃" && all20[12] == "真葵花宝典",
                 "20+ roles must accumulate all 13 items from 王母蟠桃 through 真葵花宝典");
+        }
+
+        private static void TestSaberSkillAndInternalCatalog()
+        {
+            Assert(SaberExpansionCatalog.NewSaberSkills.Length == 4, "Expected 4 new saber skills");
+            Assert(SaberExpansionCatalog.NewInternalSkills.Length == 1 && SaberExpansionCatalog.NewInternalSkills[0].Name == "玄阳离火功",
+                "Expected 玄阳离火功 internal skill");
+            Assert(SaberExpansionCatalog.NewManuals.Length == 5, "Expected 5 new manuals matching 4 saber + 1 internal");
+            Assert(SaberExpansionCatalog.VipCanzhangs.Length == 5, "Expected 5 VIP Canzhang scrolls");
+
+            bool hasYang = false;
+            bool hasYin = false;
+            for (int i = 0; i < SaberExpansionCatalog.NewSaberSkills.Length; i++)
+            {
+                SaberSkillSpec s = SaberExpansionCatalog.NewSaberSkills[i];
+                Assert(s.Unique != null, "Every new saber skill must include a Unique skill: " + s.Name);
+                if (s.Suit == "1") hasYang = true;
+                if (s.Suit == "-1") hasYin = true;
+            }
+            Assert(hasYang && hasYin, "New saber skills must fill both Yang-100% and Yin-100% top-tier gaps");
+        }
+
+        private static void TestSaberEquipmentAndIconFallbacks()
+        {
+            Assert(SaberExpansionCatalog.NewEquipItems.Length == 5, "Expected 5 new saber equipment items");
+            Assert(SaberExpansionCatalog.CustomIcons.Length == 6, "Expected 6 custom icons (5 new + 冷月宝刀 upgrade)");
+
+            string fb;
+            Assert(SaberExpansionCatalog.TryGetIconFallback("物品.冷月宝刀", out fb) && fb == "物品.屠龙刀",
+                "冷月宝刀 must fall back safely to 物品.屠龙刀 until custom PNG is deployed");
+            Assert(SaberExpansionCatalog.TryGetIconFallback("物品.青龙偃月刀", out fb) && fb == "物品.屠龙刀",
+                "青龙偃月刀 must fall back safely to 物品.屠龙刀");
+            Assert(!SaberExpansionCatalog.TryGetIconFallback("物品.不存在", out fb),
+                "Unknown key must return false");
+        }
+
+        private static void TestSaberAoyisAndRebalance()
+        {
+            bool foundRenzhe = false;
+            bool foundPili = false;
+            for (int i = 0; i < SaberExpansionCatalog.NewAoyis.Length; i++)
+            {
+                SaberAoyiSpec a = SaberExpansionCatalog.NewAoyis[i];
+                if (a.Name == "绝学.仁者无敌" && a.StartSkill == "鸳鸯刀法" && a.IsRebalanceOnly)
+                {
+                    foundRenzhe = true;
+                }
+                if (a.Name == "霸刀绝学.霹雳惊雷" && a.StartSkill == "霹雳霸刀" && !a.IsRebalanceOnly)
+                {
+                    foundPili = true;
+                }
+            }
+            Assert(foundRenzhe, "Must define 绝学.仁者无敌 for vanilla 鸳鸯刀法");
+            Assert(foundPili, "Must define 霸刀绝学.霹雳惊雷 for 霹雳霸刀");
+        }
+
+        private static void TestSaberAcquisitionGates()
+        {
+            Assert(!SaberExpansionCatalog.CanChallengeDaohuangTrial(-1), "Unranked cannot challenge Daohuang trial");
+            Assert(!SaberExpansionCatalog.CanChallengeDaohuangTrial(50), "Rank 50 (VIP3) cannot challenge Daohuang trial");
+            Assert(SaberExpansionCatalog.CanChallengeDaohuangTrial(10), "Rank 10 (VIP2) must unlock Daohuang trial");
+            Assert(SaberExpansionCatalog.CanChallengeDaohuangTrial(1), "Rank 1 (VIP1) must unlock Daohuang trial");
+
+            Assert(SaberExpansionCatalog.IsSaberTianguanTowerKey("血战少室山"), "血战少室山 must trigger saber Tianguan bonus");
+            Assert(SaberExpansionCatalog.IsSaberTianguanTowerKey("决战光明顶"), "决战光明顶 must trigger saber Tianguan bonus");
+            Assert(!SaberExpansionCatalog.IsSaberTianguanTowerKey("江湖异人"), "江湖异人 must not trigger saber Tianguan bonus");
+        }
+
+        private static void TestUnderperformerRebalanceCatalog()
+        {
+            Assert(SaberExpansionCatalog.UnderperformerRebalances.Length == 7, "Expected 7 audited underperformer skills");
+            bool foundRanmuUnique = false;
+            bool foundTianshan = false;
+            for (int i = 0; i < SaberExpansionCatalog.UnderperformerRebalances.Length; i++)
+            {
+                SkillRebalanceSpec r = SaberExpansionCatalog.UnderperformerRebalances[i];
+                if (r.SkillName == "燃木刀法" && r.AddUniqueSpec != null && r.AddUniqueSpec.Name == "燃木刀法.炽炎焚空")
+                {
+                    foundRanmuUnique = true;
+                }
+                if (r.SkillName == "天山剑法" && r.BuffUniqueName == "天山剑法.白莲" && r.BuffUniqueNewPowerAdd == "2")
+                {
+                    foundTianshan = true;
+                }
+            }
+            Assert(foundRanmuUnique, "燃木刀法 rebalance must attach 燃木刀法.炽炎焚空 unique skill");
+            Assert(foundTianshan, "天山剑法 rebalance must lift 白莲 poweradd to 2");
         }
     }
 }

@@ -554,6 +554,16 @@ namespace JyxRemasterMod.Patches
                 }
             }
 
+            if (Plugin.OverrideConfig.EnableSaberExpansion.Value
+                && SaberExpansionCatalog.CanChallengeDaohuangTrial(rank))
+            {
+                bool claimedDaohuang = SaberExpansionPatches.HasClaimedDaohuangThisRound();
+                labels.Add(claimedDaohuang
+                    ? "【已领赏・刀皇试炼】霹雳霸刀切磋（3v3・胜得元宝+2）"
+                    : "[[yellow:★【刀皇试炼・3v3】胡一刀刀道挑战（得霹雳霸刀・青龙偃月刀・刀皇玉佩）]]");
+                targetStories.Add(SaberExpansionCatalog.DaohuangTrialStory);
+            }
+
             // Allow re-challenging any already-cleared tier for fun/practice
             for (int i = 0; i < WudaoTournamentLogic.Tiers.Length; i++)
             {

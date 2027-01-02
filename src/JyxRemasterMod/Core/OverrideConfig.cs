@@ -59,6 +59,8 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableHiddenBossEvents { get; }
         public ConfigEntry<int> MojunShadowBaseHp { get; }
         public ConfigEntry<int> HeiyanBossBaseHp { get; }
+        public ConfigEntry<bool> EnableSaberExpansion { get; }
+        public ConfigEntry<bool> EnableUnderperformerSkillRebalance { get; }
 
         // Quality of Life / v1.0.0.6 parity (default ON)
         public ConfigEntry<bool> EnableBattleSpeedBoost { get; }
@@ -486,6 +488,18 @@ namespace JyxRemasterMod.Core
                 "EnableCumulativeTrialRoleRewards",
                 true,
                 "[Progression] Fix vanilla NextZhoumuClear() wiping TrialRoles and make Pilitang TrialRoles opening rewards (3/6/9/12/15/20+) cumulative across all reached tiers.");
+
+            EnableSaberExpansion = config.Bind(
+                "Content",
+                "EnableSaberExpansion",
+                true,
+                "[Saber] Add 4 new Saber martial arts (五虎断门刀/玄火刀法/圆月天刀/霹雳霸刀), 1 Saber internal art (玄阳离火功), 5 new equipment items, dedicated 冷月宝刀 icon, and dispersed acquisition routes.");
+
+            EnableUnderperformerSkillRebalance = config.Bind(
+                "BugFixes.Balance",
+                "EnableUnderperformerSkillRebalance",
+                true,
+                "[Balance] Gently tune 7 audited severe underperformer vanilla skills (南山刀法, 雁行刀, 燃木刀法+绝技, 鸳鸯刀法+奥义, 如来千手法, 天山剑法, 药王神掌).");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }
