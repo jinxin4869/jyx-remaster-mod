@@ -89,6 +89,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<int> SaveSlotCount { get; }
         public ConfigEntry<bool> EnablePortableGlobalDataBackup { get; }
         public ConfigEntry<bool> EnableV1005BugFixes { get; }
+        public ConfigEntry<bool> EnableAchievementLegacyBonus { get; }
 
         public string ModRootPath { get; }
 
@@ -535,6 +536,12 @@ namespace JyxRemasterMod.Core
                 "EnableV1005BugFixes",
                 true,
                 "[Parity] Port official v1.0.0.5 fixes into v1.0.0.4: Role.InitBind RefreshUniquSkills() and BigMap sprite refresh.");
+
+            EnableAchievementLegacyBonus = config.Bind(
+                "Progression",
+                "EnableAchievementLegacyBonus",
+                true,
+                "[Progression] Grant cumulative Achievement Legacy rewards (10/25/45/65/80 nicks), Veteran Catch-Up EXP boost (1.25x..2.0x below historical max_round), and Round Milestone opening supplies.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

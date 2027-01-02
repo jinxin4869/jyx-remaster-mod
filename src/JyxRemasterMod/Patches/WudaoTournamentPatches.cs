@@ -283,6 +283,90 @@ namespace JyxRemasterMod.Patches
             }
         }
 
+        private const string YuanbaoItemName = "元宝";
+
+        // Defensive guard: prevent any missing <sale> item from crashing Shop.GetAvaliableSales() to an empty shop
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(Shop), nameof(Shop.GetAvaliableSales))]
+        private static bool SafeGetAvailableSalesPrefix(Shop __instance, ref Dictionary<ItemInstance, int> __result)
+        {
+            if (__instance == null || __instance.Sales == null)
+            {
+                return true;
+            }
+
+            Dictionary<ItemInstance, int> dict = new Dictionary<ItemInstance, int>();
+            for (int i = 0; i < __instance.Sales.Count; i++)
+            {
+                ShopSale sale = __instance.Sales[i];
+                if (sale == null || string.IsNullOrEmpty(sale.name)) continue;
+
+                if (Item.GetItem(sale.name) == null)
+                {
+                    if (Plugin.Log != null)
+                    {
+                        Plugin.Log.LogWarning(string.Format(
+                            "[ShopGuard] Skipped undefined sale item '{0}' in shop '{1}' to prevent empty shop crash.",
+                            sale.name,
+                            __instance.Name));
+                    }
+                    continue;
+                }
+
+                string buyKey = "shopBuyKey_" + __instance.key + sale.name;
+                if (sale.limit != -1)
+                {
+                    int bought = 0;
+                    if (RuntimeData.Instance != null
+                        && RuntimeData.Instance.KeyValues != null
+                        && RuntimeData.Instance.KeyValues.ContainsKey(buyKey))
+                    {
+                        int.TryParse(RuntimeData.Instance.KeyValues[buyKey], out bought);
+                    }
+                    if (bought < sale.limit)
+                    {
+                        ItemInstance inst = new ItemInstance { Name = sale.name };
+                        if (!dict.ContainsKey(inst))
+                        {
+                            dict.Add(inst, sale.limit - bought);
+                        }
+                    }
+                }
+                else
+                {
+                    ItemInstance inst = new ItemInstance { Name = sale.name };
+                    if (!dict.ContainsKey(inst))
+                    {
+                        dict.Add(inst, -1);
+                    }
+                }
+            }
+
+            __result = dict;
+            return false;
+        }
+
+        // Convert purchased "元宝" directly into GlobalData.Yuanbao currency instead of putting a dummy item in inventory
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(RuntimeData), nameof(RuntimeData.addItem), new[] { typeof(ItemInstance), typeof(int) })]
+        private static bool AddItemYuanbaoCurrencyPrefix(RuntimeData __instance, ItemInstance item, int number)
+        {
+            if (__instance == null
+                || item == null
+                || !string.Equals(item.Name, YuanbaoItemName, StringComparison.Ordinal)
+                || number <= 0)
+            {
+                return true;
+            }
+
+            __instance.Yuanbao += number;
+            if (Plugin.OverrideConfig.VerboseLogging.Value && Plugin.Log != null)
+            {
+                Plugin.Log.LogInfo(string.Format("[Wudao] Converted +{0} 元宝 into currency balance (total={1}).", number, __instance.Yuanbao));
+            }
+            return false;
+        }
+
         // Dynamic VIP shop gating for 武学悟道丹 & 大宗师传承录 based on Round + Crazy-mode / Crazy-clear carryover
         [HarmonyPostfix]
         [HarmonyPatch(typeof(Shop), nameof(Shop.GetAvaliableSales))]
@@ -715,6 +799,20 @@ namespace JyxRemasterMod.Patches
                 if (root == null) return xml;
 
                 int added = 0;
+                if (root.SelectSingleNode("item[@name='" + YuanbaoItemName + "']") == null)
+                {
+                    XmlElement yb = doc.CreateElement("item");
+                    yb.SetAttribute("name", YuanbaoItemName);
+                    yb.SetAttribute("desc", "武道元宝，购入后自动计入元宝余额，可在武道大会VIP商店兑换各类残章、秘籍与神兵。");
+                    yb.SetAttribute("pic", "物品.元宝");
+                    yb.SetAttribute("type", "8");
+                    yb.SetAttribute("level", "7");
+                    yb.SetAttribute("price", "20000");
+                    yb.SetAttribute("drop", "0");
+                    root.AppendChild(yb);
+                    added++;
+                }
+
                 if (root.SelectSingleNode("item[@name='" + WudaoDanItemName + "']") == null)
                 {
                     XmlElement dan = doc.CreateElement("item");

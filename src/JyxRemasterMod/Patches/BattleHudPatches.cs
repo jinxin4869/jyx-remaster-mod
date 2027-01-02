@@ -25,6 +25,8 @@ namespace JyxRemasterMod.Patches
         private const string SpeedStagePrefKey = "jyx_mod_battle_speed_stage";
         private const string SpeedPillName = "JyxMod_BattleSpeedPill";
         private const string BuffBackdropName = "JyxMod_BuffPillBg";
+        private const string SealTallyContainerName = "JyxMod_SealTallyContainer";
+        private const int MaxVisibleSealStamps = 3;
 
         private static int _lastBoostStage = BattleHudLogic.StageFast2;
         private static int _currentStage = BattleHudLogic.StageNormal;
@@ -245,7 +247,7 @@ namespace JyxRemasterMod.Patches
             }
         }
 
-        // 2. BattleSprite.Refresh: Non-hover compact overhead buff/debuff pill + remaining turns on Hover Tooltip
+        // 2. BattleSprite.Refresh: Mix 1+3 Seal-Stamp vertical strip beside HP/MP bar + Xuan-paper hover tooltip with effect hints
         [HarmonyPostfix]
         [HarmonyPatch(typeof(BattleSprite), nameof(BattleSprite.Refresh))]
         private static void BattleSpriteRefreshHudPostfix(BattleSprite __instance)
@@ -256,85 +258,306 @@ namespace JyxRemasterMod.Patches
             }
 
             List<BuffHudSnapshot> snapshots = BuildSnapshots(__instance.Buffs);
+            List<BuffHudSnapshot> ordered = BattleHudLogic.OrderBuffsForDisplay(snapshots);
 
-            // A) Update existing Hover Tooltip with full names + remaining rounds
+            // A) Update Hover Tooltip with opaque World A Xuan-paper card + full buff name, turns & effect explanation
             if (__instance.TooltipTextObj != null && __instance.Role != null)
             {
+                StyleHoverTooltipAsXuanPaper(__instance.TooltipTextObj);
                 Text tooltipText = __instance.TooltipTextObj.GetComponent<Text>();
                 if (tooltipText != null)
                 {
-                    string tooltipBuffs = BattleHudLogic.FormatTooltipBuffText(snapshots);
+                    string tooltipBuffs = BattleHudLogic.FormatXuanPaperTooltipBuffText(ordered);
                     string header = string.Format(
-                        "{0}\n生命{1}/{2}\n内力{3}/{4}",
+                        "<b>{0}</b>\n<color=#5E4E3C>生命 {1}/{2}　内力 {3}/{4}</color>",
                         __instance.Role.Name,
                         __instance.Hp,
                         __instance.MaxHp,
                         __instance.Mp,
                         __instance.MaxMp);
+                    tooltipText.supportRichText = true;
                     tooltipText.text = string.IsNullOrEmpty(tooltipBuffs)
                         ? header
                         : (header + "\n" + tooltipBuffs);
+
+                    FitTooltipPanelHeight(__instance.TooltipTextObj, tooltipText, ordered.Count);
                 }
             }
 
-            // B) Non-hover compact overhead ink pill using Canvas/BuffText
+            // B) Suppress oversized vanilla Canvas/BuffText and legacy pill backdrop completely
             Transform canvasTr = __instance.transform.FindChild("Canvas");
             if (canvasTr == null) return;
-            Transform buffTr = canvasTr.FindChild("BuffText");
-            if (buffTr == null) return;
 
-            Text buffText = buffTr.GetComponent<Text>();
-            if (buffText == null) return;
-
-            if (snapshots.Count == 0)
+            Transform oldBuffTr = canvasTr.FindChild("BuffText");
+            if (oldBuffTr != null && oldBuffTr.gameObject.activeSelf)
             {
-                buffText.text = string.Empty;
-                buffTr.gameObject.SetActive(false);
-                Transform bgHide = canvasTr.FindChild(BuffBackdropName);
-                if (bgHide != null) bgHide.gameObject.SetActive(false);
+                oldBuffTr.gameObject.SetActive(false);
+            }
+            Transform oldBgTr = canvasTr.FindChild(BuffBackdropName);
+            if (oldBgTr != null && oldBgTr.gameObject.activeSelf)
+            {
+                oldBgTr.gameObject.SetActive(false);
+            }
+
+            // C) Mount Mix 1+3 Seal-Stamp vertical strip inside _bg (same coordinate space as HpSlider/MpSlider!)
+            Transform bgTr = canvasTr.FindChild("_bg");
+            if (bgTr == null) return;
+
+            RenderSealTallyStrip(bgTr, ordered);
+        }
+
+        private static void StyleHoverTooltipAsXuanPaper(GameObject tooltipTextObj)
+        {
+            if (tooltipTextObj == null || tooltipTextObj.transform.parent == null) return;
+
+            Transform tooltipRoot = tooltipTextObj.transform.parent;
+            Image bg = tooltipRoot.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.sprite = ModTheme.GetSolidSprite();
+                // High-opacity Xuan paper so background unit HP bars and seal stamps never bleed through
+                bg.color = new Color(ModTheme.XuanPaper.r, ModTheme.XuanPaper.g, ModTheme.XuanPaper.b, 0.97f);
+            }
+
+            Outline outer = tooltipRoot.GetComponent<Outline>();
+            if (outer == null) outer = tooltipRoot.gameObject.AddComponent<Outline>();
+            outer.effectColor = ModTheme.BronzeOuter;
+            outer.effectDistance = new Vector2(2f, -2f);
+
+            // Elevate hovered tooltip above every other BattleSprite's world canvas to eliminate Z-order collisions
+            Canvas tipCanvas = tooltipRoot.GetComponent<Canvas>();
+            if (tipCanvas == null)
+            {
+                tipCanvas = tooltipRoot.gameObject.AddComponent<Canvas>();
+                tipCanvas.overrideSorting = true;
+                tipCanvas.sortingOrder = 50;
+            }
+            else if (!tipCanvas.overrideSorting || tipCanvas.sortingOrder < 50)
+            {
+                tipCanvas.overrideSorting = true;
+                tipCanvas.sortingOrder = 50;
+            }
+
+            Text txt = tooltipTextObj.GetComponent<Text>();
+            if (txt != null)
+            {
+                txt.color = ModTheme.InkTextPrimary;
+                txt.fontSize = 15;
+                txt.lineSpacing = 1.18f;
+                txt.alignment = TextAnchor.UpperLeft;
+                txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                txt.verticalOverflow = VerticalWrapMode.Overflow;
+
+                Outline[] outlines = tooltipTextObj.GetComponents<Outline>();
+                for (int i = 0; i < outlines.Length; i++) outlines[i].enabled = false;
+                Shadow[] shadows = tooltipTextObj.GetComponents<Shadow>();
+                for (int i = 0; i < shadows.Length; i++) shadows[i].enabled = false;
+
+                RectTransform trt = tooltipTextObj.GetComponent<RectTransform>();
+                if (trt != null)
+                {
+                    trt.anchorMin = Vector2.zero;
+                    trt.anchorMax = Vector2.one;
+                    trt.offsetMin = new Vector2(12f, 10f);
+                    trt.offsetMax = new Vector2(-12f, -10f);
+                }
+            }
+        }
+
+        private static void FitTooltipPanelHeight(GameObject tooltipTextObj, Text tooltipText, int buffCount)
+        {
+            if (tooltipTextObj == null || tooltipTextObj.transform.parent == null || tooltipText == null) return;
+            RectTransform rootRt = tooltipTextObj.transform.parent.GetComponent<RectTransform>();
+            if (rootRt == null) return;
+
+            float width = buffCount > 0 ? 316f : 228f;
+            float height = Mathf.Clamp(72f + buffCount * 24f, 76f, 260f);
+            rootRt.sizeDelta = new Vector2(width, height);
+        }
+
+        private static void RenderSealTallyStrip(Transform bgTr, List<BuffHudSnapshot> ordered)
+        {
+            Transform existing = bgTr.FindChild(SealTallyContainerName);
+            if (ordered == null || ordered.Count == 0)
+            {
+                if (existing != null) existing.gameObject.SetActive(false);
                 return;
             }
 
-            string overheadText = BattleHudLogic.FormatOverheadBuffText(snapshots, 3);
-            buffText.text = overheadText;
-            buffText.supportRichText = true;
-            buffText.alignment = TextAnchor.MiddleCenter;
-            buffText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            buffText.verticalOverflow = VerticalWrapMode.Overflow;
-            if (buffText.fontSize > 22 || buffText.fontSize < 12)
+            int layer = bgTr.gameObject.layer;
+            Font uiFont = FindAnyFont(bgTr);
+
+            if (existing == null)
             {
-                buffText.fontSize = 15;
+                GameObject holder = new GameObject(SealTallyContainerName, typeof(RectTransform), typeof(CanvasGroup));
+                holder.layer = layer;
+                holder.transform.SetParent(bgTr, false);
+                CanvasGroup cg = holder.GetComponent<CanvasGroup>();
+                cg.blocksRaycasts = false;
+                cg.interactable = false;
+
+                RectTransform hrt = holder.GetComponent<RectTransform>();
+                hrt.anchorMin = new Vector2(0.5f, 0.5f);
+                hrt.anchorMax = new Vector2(0.5f, 0.5f);
+                hrt.pivot = new Vector2(0f, 1f);
+                // Dock neatly 5px to the right of the 60px HP/MP bar (right edge at x = +29.4, top at y = +12)
+                hrt.anchoredPosition = new Vector2(34f, 12f);
+                hrt.sizeDelta = new Vector2(24f, 84f);
+                existing = holder.transform;
             }
 
-            Outline ol = buffTr.GetComponent<Outline>();
-            if (ol == null)
+            for (int i = existing.childCount - 1; i >= 0; i--)
             {
-                ol = buffTr.gameObject.AddComponent<Outline>();
-            }
-            ol.effectColor = new Color(0.06f, 0.04f, 0.03f, 0.92f);
-            ol.effectDistance = new Vector2(1f, -1f);
-
-            // Ensure non-blocking so tile/sprite clicks pass cleanly through
-            CanvasGroup cg = buffTr.GetComponent<CanvasGroup>();
-            if (cg == null) cg = buffTr.gameObject.AddComponent<CanvasGroup>();
-            cg.blocksRaycasts = false;
-            cg.interactable = false;
-
-            // Position neatly above NameTextObj (nudged slightly higher when CurrentTagArrowObj is visible)
-            RectTransform buffRt = buffTr.GetComponent<RectTransform>();
-            RectTransform nameRt = __instance.NameTextObj != null ? __instance.NameTextObj.GetComponent<RectTransform>() : null;
-            bool arrowVisible = __instance.CurrentTagArrowObj != null && __instance.CurrentTagArrowObj.activeSelf;
-            if (buffRt != null && nameRt != null)
-            {
-                float yOffset = arrowVisible ? 54f : 24f;
-                buffRt.anchoredPosition = new Vector2(nameRt.anchoredPosition.x, nameRt.anchoredPosition.y + yOffset);
+                UnityEngine.Object.Destroy(existing.GetChild(i).gameObject);
             }
 
-            buffTr.gameObject.SetActive(true);
-            SyncOverheadPillBackdrop(canvasTr, buffRt, buffText, HasAnyDebuff(snapshots));
+            int showCount = Math.Min(ordered.Count, MaxVisibleSealStamps);
+            float y = 0f;
+            for (int i = 0; i < showCount; i++)
+            {
+                BuffHudSnapshot b = ordered[i];
+                string glyph = BattleHudLogic.GetSingleCharSealGlyph(b.Name);
+                string turnText = b.LeftRound > 0 ? b.LeftRound.ToString() : string.Empty;
+                CreateSingleSealStamp(existing, layer, uiFont, glyph, turnText, b.IsDebuff, y);
+                y -= 20f;
+            }
+
+            if (ordered.Count > MaxVisibleSealStamps)
+            {
+                int extra = ordered.Count - MaxVisibleSealStamps;
+                CreateOverflowSealStamp(existing, layer, uiFont, "+" + extra, y);
+            }
+
+            existing.gameObject.SetActive(true);
         }
 
-        // Also reposition overhead pill whenever IsCurrent toggles CurrentTagArrowObj
+        private static void CreateSingleSealStamp(
+            Transform parent,
+            int layer,
+            Font uiFont,
+            string glyph,
+            string turnText,
+            bool isDebuff,
+            float y)
+        {
+            GameObject stamp = new GameObject("Seal_" + glyph, typeof(RectTransform), typeof(Image));
+            stamp.layer = layer;
+            stamp.transform.SetParent(parent, false);
+
+            RectTransform rt = stamp.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(0f, y);
+            rt.sizeDelta = new Vector2(20f, 18f);
+
+            Image bg = stamp.GetComponent<Image>();
+            bg.sprite = ModTheme.GetSolidSprite();
+            bg.color = isDebuff
+                ? new Color(0.620f, 0.204f, 0.165f, 0.94f)   // World A Cinnabar Seal (#9E342A)
+                : new Color(0.212f, 0.361f, 0.306f, 0.94f);  // World A Celadon Seal (#365C4E)
+
+            Outline border = stamp.AddComponent<Outline>();
+            border.effectColor = isDebuff
+                ? new Color(0.949f, 0.729f, 0.659f, 0.95f)   // Pale warm rose hairline
+                : ModTheme.GoldInner;                        // Antique gold hairline
+            border.effectDistance = new Vector2(1f, -1f);
+
+            // 1-char ivory seal monogram
+            GameObject glyphObj = new GameObject("Glyph", typeof(RectTransform), typeof(Text));
+            glyphObj.layer = layer;
+            glyphObj.transform.SetParent(stamp.transform, false);
+            RectTransform grt = glyphObj.GetComponent<RectTransform>();
+            grt.anchorMin = Vector2.zero;
+            grt.anchorMax = Vector2.one;
+            grt.offsetMin = new Vector2(-1f, 0f);
+            grt.offsetMax = new Vector2(-3f, 0f);
+
+            Text gt = glyphObj.GetComponent<Text>();
+            if (uiFont != null) gt.font = uiFont;
+            gt.text = glyph;
+            gt.fontSize = 12;
+            gt.fontStyle = FontStyle.Bold;
+            gt.alignment = TextAnchor.MiddleCenter;
+            gt.color = ModTheme.IvoryText;
+
+            // Corner turn counter pip (bottom-right)
+            if (!string.IsNullOrEmpty(turnText))
+            {
+                GameObject pip = new GameObject("TurnPip", typeof(RectTransform), typeof(Image));
+                pip.layer = layer;
+                pip.transform.SetParent(stamp.transform, false);
+                RectTransform prt = pip.GetComponent<RectTransform>();
+                prt.anchorMin = new Vector2(1f, 0f);
+                prt.anchorMax = new Vector2(1f, 0f);
+                prt.pivot = new Vector2(1f, 0f);
+                prt.anchoredPosition = Vector2.zero;
+                prt.sizeDelta = new Vector2(9f, 10f);
+
+                Image pImg = pip.GetComponent<Image>();
+                pImg.sprite = ModTheme.GetSolidSprite();
+                pImg.color = new Color(0.086f, 0.055f, 0.039f, 0.95f);
+
+                GameObject numObj = new GameObject("Num", typeof(RectTransform), typeof(Text));
+                numObj.layer = layer;
+                numObj.transform.SetParent(pip.transform, false);
+                RectTransform nrt = numObj.GetComponent<RectTransform>();
+                nrt.anchorMin = Vector2.zero;
+                nrt.anchorMax = Vector2.one;
+                nrt.offsetMin = Vector2.zero;
+                nrt.offsetMax = Vector2.zero;
+
+                Text nt = numObj.GetComponent<Text>();
+                if (uiFont != null) nt.font = uiFont;
+                nt.text = turnText;
+                nt.fontSize = 9;
+                nt.fontStyle = FontStyle.Bold;
+                nt.alignment = TextAnchor.MiddleCenter;
+                nt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                nt.verticalOverflow = VerticalWrapMode.Overflow;
+                nt.color = new Color(0.988f, 0.894f, 0.596f, 1f);
+            }
+        }
+
+        private static void CreateOverflowSealStamp(Transform parent, int layer, Font uiFont, string label, float y)
+        {
+            GameObject stamp = new GameObject("Seal_Overflow", typeof(RectTransform), typeof(Image));
+            stamp.layer = layer;
+            stamp.transform.SetParent(parent, false);
+
+            RectTransform rt = stamp.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(0f, y);
+            rt.sizeDelta = new Vector2(20f, 15f);
+
+            Image bg = stamp.GetComponent<Image>();
+            bg.sprite = ModTheme.GetSolidSprite();
+            bg.color = ModTheme.WalnutNeutral;
+            Outline border = stamp.AddComponent<Outline>();
+            border.effectColor = ModTheme.GoldInner;
+            border.effectDistance = new Vector2(1f, -1f);
+
+            GameObject tObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            tObj.layer = layer;
+            tObj.transform.SetParent(stamp.transform, false);
+            RectTransform trt = tObj.GetComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = Vector2.zero;
+            trt.offsetMax = Vector2.zero;
+
+            Text t = tObj.GetComponent<Text>();
+            if (uiFont != null) t.font = uiFont;
+            t.text = label;
+            t.fontSize = 10;
+            t.fontStyle = FontStyle.Bold;
+            t.alignment = TextAnchor.MiddleCenter;
+            t.color = ModTheme.IvoryText;
+        }
+
+        // Keep BattleSprite.IsCurrent hook as no-op refresh safety (vertical right strip never collides with turn arrow)
         [HarmonyPostfix]
         [HarmonyPatch(typeof(BattleSprite), nameof(BattleSprite.IsCurrent), MethodType.Setter)]
         private static void BattleSpriteIsCurrentSetterPostfix(BattleSprite __instance)
@@ -343,63 +566,6 @@ namespace JyxRemasterMod.Patches
             {
                 __instance.Refresh();
             }
-        }
-
-        private static void SyncOverheadPillBackdrop(Transform canvasTr, RectTransform buffRt, Text buffText, bool hasDebuff)
-        {
-            if (canvasTr == null || buffRt == null || buffText == null) return;
-
-            Transform bgTr = canvasTr.FindChild(BuffBackdropName);
-            Image bgImg;
-            if (bgTr == null)
-            {
-                GameObject bgObj = new GameObject(BuffBackdropName, typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-                bgObj.layer = canvasTr.gameObject.layer;
-                bgObj.transform.SetParent(canvasTr, false);
-                CanvasGroup cg = bgObj.GetComponent<CanvasGroup>();
-                cg.blocksRaycasts = false;
-                cg.interactable = false;
-
-                bgImg = bgObj.GetComponent<Image>();
-                bgImg.sprite = ModTheme.GetSolidSprite();
-                Outline border = bgObj.AddComponent<Outline>();
-                border.effectDistance = new Vector2(1f, -1f);
-                bgTr = bgObj.transform;
-            }
-            else
-            {
-                bgImg = bgTr.GetComponent<Image>();
-            }
-
-            // Keep backdrop directly behind BuffText in sibling order
-            int textIdx = buffRt.GetSiblingIndex();
-            bgTr.SetSiblingIndex(Math.Max(0, textIdx));
-            if (bgTr.GetSiblingIndex() >= buffRt.GetSiblingIndex())
-            {
-                buffRt.SetAsLastSibling();
-            }
-
-            float prefW = Mathf.Clamp(buffText.preferredWidth + 14f, 56f, 230f);
-            float prefH = Mathf.Clamp(buffText.preferredHeight + 6f, 20f, 34f);
-
-            RectTransform bgRt = bgTr.GetComponent<RectTransform>();
-            bgRt.anchorMin = buffRt.anchorMin;
-            bgRt.anchorMax = buffRt.anchorMax;
-            bgRt.pivot = buffRt.pivot;
-            bgRt.anchoredPosition = buffRt.anchoredPosition;
-            bgRt.sizeDelta = new Vector2(prefW, prefH);
-
-            if (bgImg != null)
-            {
-                bgImg.color = new Color(0.08f, 0.06f, 0.05f, 0.78f);
-            }
-            Outline borderOl = bgTr.GetComponent<Outline>();
-            if (borderOl != null)
-            {
-                borderOl.effectColor = hasDebuff ? ModTheme.CinnabarSeal : ModTheme.GoldInner;
-            }
-
-            bgTr.gameObject.SetActive(true);
         }
 
         // 3. Unified Esc closing for battle sub-modals (prevents accidental rollback while closing overlays)

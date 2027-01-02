@@ -22,10 +22,10 @@ namespace JyxRemasterMod.Logic
     }
 
     /// <summary>
-    /// Pure-C# logic for Battle HUD (v0.9.0 Plan 1 Minimal):
+    /// Pure-C# logic for Battle HUD:
     /// - 2-boost speed cycle: Stage 0 = 1.8x (OFF), Stage 1 = 3.0x, Stage 2 = 4.5x (or configured fast scale).
-    /// - Compact overhead non-hover buff/debuff formatting with remaining rounds (debuffs prioritized first).
-    /// - Detailed hover tooltip formatting with remaining rounds.
+    /// - Mix 1+3 Seal-Stamp Monogram Chips (1-char Song seal + turn counter stacked vertically right of HP/MP bar).
+    /// - World A Xuan-paper hover tooltip lines with full buff name, level, remaining turns, and concise effect explanation.
     /// </summary>
     public static class BattleHudLogic
     {
@@ -66,6 +66,70 @@ namespace JyxRemasterMod.Logic
             { "神行", "神行" },
             { "醉酒", "醉酒" },
             { "烈焰", "烈焰" }
+        };
+
+        private static readonly Dictionary<string, string> SingleCharSealGlyphs = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            // Debuffs (Crimson Seal)
+            { "伤害加深", "伤" },
+            { "内伤", "内" },
+            { "重伤", "重" },
+            { "中毒", "毒" },
+            { "缓速", "缓" },
+            { "封穴", "封" },
+            { "诸般封印", "禁" },
+            { "晕眩", "晕" },
+            { "定身", "定" },
+            { "麻痹", "麻" },
+            { "致盲", "盲" },
+            { "攻击弱化", "弱" },
+            { "破甲", "破" },
+            { "烈焰", "焰" },
+            // Buffs (Celadon-Gold Seal)
+            { "恢复", "回" },
+            { "攻击强化", "攻" },
+            { "防御强化", "防" },
+            { "神速攻击", "速" },
+            { "集气", "气" },
+            { "护盾", "盾" },
+            { "左右互搏", "搏" },
+            { "魔神降临", "魔" },
+            { "不动明王", "明" },
+            { "圣战", "圣" },
+            { "飘渺", "渺" },
+            { "神行", "行" },
+            { "醉酒", "醉" }
+        };
+
+        private static readonly Dictionary<string, string> BuffEffectHints = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "伤害加深", "所受伤害增加" },
+            { "内伤", "回合损失气血内力" },
+            { "重伤", "受疗降低且易受暴击" },
+            { "中毒", "每回合按层数掉血" },
+            { "缓速", "集气速度降低" },
+            { "封穴", "封禁武功施展" },
+            { "诸般封印", "封印部分武学天赋" },
+            { "晕眩", "本回合无法行动" },
+            { "定身", "无法移动位置" },
+            { "麻痹", "行动与集气受阻" },
+            { "致盲", "攻击命中率下降" },
+            { "攻击弱化", "造成伤害降低" },
+            { "破甲", "防御减伤降低" },
+            { "烈焰", "持续灼烧扣血" },
+            { "恢复", "每回合回复生命" },
+            { "攻击强化", "造成伤害提升" },
+            { "防御强化", "所受伤害降低" },
+            { "神速攻击", "大幅加快集气" },
+            { "集气", "提升集气效率" },
+            { "护盾", "护体吸收伤害" },
+            { "左右互搏", "概率触发连击" },
+            { "魔神降临", "伤害暴击大幅强化" },
+            { "不动明王", "大幅减伤抗控制" },
+            { "圣战", "攻防战意强化" },
+            { "飘渺", "闪避与减伤提升" },
+            { "神行", "移动范围提升" },
+            { "醉酒", "暴击与闪避变化" }
         };
 
         public static int NormalizeStage(int stage)
@@ -129,18 +193,41 @@ namespace JyxRemasterMod.Logic
             return name.Length > 2 ? name.Substring(0, 2) : name;
         }
 
-        /// <summary>
-        /// Formats compact non-hover overhead buff text (debuffs first in coral-red, buffs in warm gold).
-        /// Example: "&lt;color=#FF8273&gt;中毒4(3)&lt;/color&gt; &lt;color=#FCE076&gt;攻强3(2)&lt;/color&gt;"
-        /// </summary>
-        public static string FormatOverheadBuffText(IList<BuffHudSnapshot> buffs, int maxDisplayed = 4)
+        public static string GetSingleCharSealGlyph(string name)
         {
-            if (buffs == null || buffs.Count == 0)
+            if (string.IsNullOrEmpty(name))
+            {
+                return "态";
+            }
+
+            string glyph;
+            if (SingleCharSealGlyphs.TryGetValue(name, out glyph))
+            {
+                return glyph;
+            }
+
+            return name.Substring(0, 1);
+        }
+
+        public static string GetBuffEffectHint(string name)
+        {
+            if (string.IsNullOrEmpty(name))
             {
                 return string.Empty;
             }
 
-            List<BuffHudSnapshot> ordered = new List<BuffHudSnapshot>(buffs.Count);
+            string hint;
+            return BuffEffectHints.TryGetValue(name, out hint) ? hint : string.Empty;
+        }
+
+        public static List<BuffHudSnapshot> OrderBuffsForDisplay(IList<BuffHudSnapshot> buffs)
+        {
+            List<BuffHudSnapshot> ordered = new List<BuffHudSnapshot>();
+            if (buffs == null || buffs.Count == 0)
+            {
+                return ordered;
+            }
+
             for (int i = 0; i < buffs.Count; i++)
             {
                 if (buffs[i].IsDebuff) ordered.Add(buffs[i]);
@@ -149,7 +236,20 @@ namespace JyxRemasterMod.Logic
             {
                 if (!buffs[i].IsDebuff) ordered.Add(buffs[i]);
             }
+            return ordered;
+        }
 
+        /// <summary>
+        /// Formats compact non-hover overhead buff text (legacy text helper kept for backwards compatibility).
+        /// </summary>
+        public static string FormatOverheadBuffText(IList<BuffHudSnapshot> buffs, int maxDisplayed = 4)
+        {
+            if (buffs == null || buffs.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            List<BuffHudSnapshot> ordered = OrderBuffsForDisplay(buffs);
             int limit = maxDisplayed > 0 ? Math.Min(ordered.Count, maxDisplayed) : ordered.Count;
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < limit; i++)
@@ -174,8 +274,7 @@ namespace JyxRemasterMod.Logic
         }
 
         /// <summary>
-        /// Formats detailed hover tooltip buff lines including remaining turns.
-        /// Example: "&lt;color='yellow'&gt;攻击强化 3（剩2回）&lt;/color&gt;"
+        /// Formats detailed hover tooltip buff lines including remaining turns (dark-theme rich text).
         /// </summary>
         public static string FormatTooltipBuffText(IList<BuffHudSnapshot> buffs)
         {
@@ -195,6 +294,37 @@ namespace JyxRemasterMod.Logic
                     ? string.Format(CultureInfo.InvariantCulture, "（剩{0}回）", b.LeftRound)
                     : string.Empty;
                 sb.AppendFormat("<color='{0}'>{1}{2}{3}</color>", colorName, b.Name, lvPart, roundPart);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Formats high-contrast World A Xuan-paper hover tooltip lines with full buff name, level,
+        /// remaining rounds, and a concise 1-phrase gameplay effect reminder.
+        /// </summary>
+        public static string FormatXuanPaperTooltipBuffText(IList<BuffHudSnapshot> buffs)
+        {
+            if (buffs == null || buffs.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            List<BuffHudSnapshot> ordered = OrderBuffsForDisplay(buffs);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                if (i > 0) sb.Append("\n");
+                BuffHudSnapshot b = ordered[i];
+                // Deep cinnabar for debuffs, deep celadon-jade for buffs (high contrast on #E6DAC0 Xuan paper)
+                string colorHex = b.IsDebuff ? "#9E2B22" : "#225C44";
+                string lvPart = b.Level > 0 ? (" " + b.Level.ToString(CultureInfo.InvariantCulture)) : string.Empty;
+                string roundPart = b.LeftRound > 0
+                    ? string.Format(CultureInfo.InvariantCulture, "（剩{0}回）", b.LeftRound)
+                    : string.Empty;
+                string hint = GetBuffEffectHint(b.Name);
+                string hintPart = !string.IsNullOrEmpty(hint) ? (" · " + hint) : string.Empty;
+                sb.AppendFormat("<color={0}>● {1}{2}{3}</color><color=#5E4E3C>{4}</color>",
+                    colorHex, b.Name, lvPart, roundPart, hintPart);
             }
             return sb.ToString();
         }

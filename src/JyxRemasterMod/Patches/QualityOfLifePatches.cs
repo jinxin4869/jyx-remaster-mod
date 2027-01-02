@@ -184,23 +184,33 @@ namespace JyxRemasterMod.Patches
             }
         }
 
-        // [C4] NG+ Character & Skill/Internal-Skill EXP Boost (Round 2+, no double scaling)
+        // [C4] NG+ Character & Skill/Internal-Skill EXP Boost + Veteran Catch-Up below historical max_round
         internal static float GetNgPlusExpMultiplier()
         {
-            if (!Plugin.OverrideConfig.EnableNgPlusExpBoost.Value || RuntimeData.Instance == null)
+            if (RuntimeData.Instance == null)
             {
                 return 1.0f;
             }
 
-            int round = RuntimeData.Instance.Round;
-            if (round <= 1)
+            int round = Math.Max(1, RuntimeData.Instance.Round);
+            float roundMult = 1.0f;
+            if (Plugin.OverrideConfig.EnableNgPlusExpBoost.Value && round > 1)
             {
-                return 1.0f;
+                float perRound = Math.Max(0f, Plugin.OverrideConfig.NgPlusExpBonusPerRound.Value);
+                float maxMult = Math.Max(1.0f, Plugin.OverrideConfig.NgPlusExpMaxMultiplier.Value);
+                roundMult = Math.Min(maxMult, 1.0f + (round - 1) * perRound);
             }
 
-            float perRound = Math.Max(0f, Plugin.OverrideConfig.NgPlusExpBonusPerRound.Value);
-            float maxMult = Math.Max(1.0f, Plugin.OverrideConfig.NgPlusExpMaxMultiplier.Value);
-            return Math.Min(maxMult, 1.0f + (round - 1) * perRound);
+            float catchUpMult = 1.0f;
+            if (Plugin.OverrideConfig.EnableAchievementLegacyBonus.Value)
+            {
+                catchUpMult = AchievementLegacyBonusLogic.ComputeCatchUpExpMultiplier(
+                    round,
+                    AchievementLegacyBonusPatches.GetHistoricalMaxRound(),
+                    AchievementLegacyBonusPatches.GetAchievementCount());
+            }
+
+            return Math.Max(roundMult, catchUpMult);
         }
 
         // Display current Round and automatic NG+ EXP multiplier on the Character Detail panel

@@ -53,6 +53,9 @@ namespace JyxRemasterMod.Tests
             Run("PortraitVariantCatalog serializes and parses per-character variant selections cleanly", TestPortraitVariantPersistenceAndCycling);
             Run("GlobalDataMergeLogic clamps save slot counts cleanly (6..50)", TestSaveSlotClamping);
             Run("GlobalDataMergeLogic unions nicks and takes max skill levels / round counters without downgrading", TestGlobalDataUnionAndMaxMerge);
+            Run("BattleHudLogic maps 1-char seal glyphs and Xuan-paper hover effect explanations cleanly", TestBattleHudSealGlyphsAndXuanTooltip);
+            Run("AchievementLegacyBonusLogic accumulates 10/25/45/65/80 achievement tiers cleanly", TestAchievementLegacyTiers);
+            Run("AchievementLegacyBonusLogic applies catch-up EXP below maxRound, stops at frontier, and adds round supplies", TestCatchUpAndRoundMilestones);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -739,6 +742,59 @@ namespace JyxRemasterMod.Tests
                 nicks, kvs, skills,
                 backupNicks, backupKvs, backupSkills);
             Assert(!secondRun, "Idempotent second merge must report no changes");
+        }
+
+        private static void TestBattleHudSealGlyphsAndXuanTooltip()
+        {
+            Assert(BattleHudLogic.GetSingleCharSealGlyph("伤害加深") == "伤", "伤害加深 glyph must be 伤");
+            Assert(BattleHudLogic.GetSingleCharSealGlyph("恢复") == "回", "恢复 glyph must be 回");
+            Assert(BattleHudLogic.GetSingleCharSealGlyph("诸般封印") == "禁", "诸般封印 glyph must be 禁");
+            Assert(BattleHudLogic.GetBuffEffectHint("内伤").Contains("损失"), "内伤 must provide concise effect hint");
+
+            BuffHudSnapshot[] snaps =
+            {
+                new BuffHudSnapshot("恢复", 2, 3, false),
+                new BuffHudSnapshot("伤害加深", 1, 4, true)
+            };
+            string tip = BattleHudLogic.FormatXuanPaperTooltipBuffText(snaps);
+            Assert(tip.IndexOf("伤害加深", StringComparison.Ordinal) < tip.IndexOf("恢复", StringComparison.Ordinal),
+                "Debuffs must appear before buffs in hover tooltip");
+            Assert(tip.Contains("#9E2B22") && tip.Contains("#225C44"), "Tooltip must use high-contrast Xuan-paper ink hues");
+            Assert(tip.Contains("所受伤害增加") && tip.Contains("每回合回复生命"), "Hover tooltip must include effect reminders");
+        }
+
+        private static void TestAchievementLegacyTiers()
+        {
+            LegacyBonusPackage zero = AchievementLegacyBonusLogic.EvaluateOpeningBonus(5, 1, 1);
+            Assert(!zero.HasAnyReward && zero.Silver == 0 && zero.FreeStatPoints == 0, "Below 10 achievements on first run gives no bonus");
+
+            LegacyBonusPackage r78 = AchievementLegacyBonusLogic.EvaluateOpeningBonus(78, 1, 1);
+            Assert(r78.ReachedAchievementTier == 65, "78 achievements should reach tier 65");
+            Assert(r78.Silver == 8000, "Cumulative silver through tier 65 should be 8000");
+            Assert(r78.FreeStatPoints == 30, "Cumulative free points through tier 65 should be 30");
+            Assert(!r78.IsCatchUpActive, "No catch-up when historicalMaxRound == 1");
+
+            LegacyBonusPackage r85 = AchievementLegacyBonusLogic.EvaluateOpeningBonus(85, 1, 1);
+            Assert(r85.ReachedAchievementTier == 80 && r85.FreeStatPoints == 45, "80+ tier adds +15 points (total 45)");
+        }
+
+        private static void TestCatchUpAndRoundMilestones()
+        {
+            // Restarting at Round 1 with 78 achievements & historical max_round = 12 -> 2.0x catch-up + extra 武学悟道丹
+            LegacyBonusPackage restartR1 = AchievementLegacyBonusLogic.EvaluateOpeningBonus(78, 1, 12);
+            Assert(restartR1.IsCatchUpActive, "Round 1 < historical max 12 must activate catch-up");
+            Assert(Math.Abs(restartR1.CatchUpExpMultiplier - 2.0f) < 0.001f, "65+ achievements catch-up must grant 2.0x EXP");
+            int wudaoDanCount = 0;
+            for (int i = 0; i < restartR1.Items.Length; i++) if (restartR1.Items[i] == "武学悟道丹") wudaoDanCount++;
+            Assert(wudaoDanCount == 2, "Tier 65 (1) + Catch-up (1) must grant 2 武学悟道丹");
+
+            // Reaching frontier Round 12 (max_round = 12) -> catch-up stops automatically, Round 10+ supplies kick in
+            LegacyBonusPackage frontierR12 = AchievementLegacyBonusLogic.EvaluateOpeningBonus(78, 12, 12);
+            Assert(!frontierR12.IsCatchUpActive && Math.Abs(frontierR12.CatchUpExpMultiplier - 1.0f) < 0.001f,
+                "Catch-up must stop automatically once currentRound reaches historicalMaxRound");
+            Assert(frontierR12.Silver == 8000 + 15000, "Round 10+ milestone must add +15000 silver on top of achievement silver");
+            string summary = AchievementLegacyBonusLogic.BuildLogSummary(restartR1);
+            Assert(summary.Contains("追赶加速中") && summary.Contains("78项成就"), "Log summary must explain active tiers and catch-up");
         }
     }
 }
