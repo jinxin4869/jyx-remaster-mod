@@ -102,6 +102,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableImpeccableRarityUi { get; }
         public ConfigEntry<bool> EnableEquipmentSixSlots { get; }
         public ConfigEntry<bool> EnableTongfuMinigameUi { get; }
+        public ConfigEntry<bool> EnableAutoDiceRoller { get; }
 
         public string ModRootPath { get; }
 
@@ -626,6 +627,12 @@ namespace JyxRemasterMod.Core
                 "EnableTongfuMinigameUi",
                 true,
                 "[UI] Unified World A stopwatch, segmented reward scale bar, and _tfkz unique-item checklist for 同福客栈 minigames (佟湘玉 轻功 & 白展堂 葵花点穴手).");
+
+            EnableAutoDiceRoller = config.Bind(
+                "UI",
+                "EnableAutoDiceRoller",
+                true,
+                "[UI] Add a World A Auto-Dice Roller pill next to the RollRoleUI dice button with 10-stat theoretical min/max ranges, AND/OR targets, and Top 3 kept candidates.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

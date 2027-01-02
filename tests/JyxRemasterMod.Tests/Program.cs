@@ -70,6 +70,9 @@ namespace JyxRemasterMod.Tests
             Run("TongfuMinigameLogic maps Dodge elapsed seconds to exact tiers and progress ratios", TestTongfuDodgeTiersAndProgress);
             Run("TongfuMinigameLogic keeps acquired unique item names visible in Dodge tier summaries", TestTongfuDodgeSummaryKeepsAcquiredNames);
             Run("TongfuMinigameLogic computes WhacAMole countdown ratio and unique loot checklist", TestTongfuWhacAMoleCountdownAndChecklist);
+            Run("AutoDiceRollerLogic mirrors vanilla +10x3 and +1x10 (+40 total pool) formula", TestAutoDiceBonusPool);
+            Run("AutoDiceRollerLogic flags impossible targets above base+40", TestAutoDiceImpossibleTargets);
+            Run("AutoDiceRollerLogic supports AND/OR matching and keeps Top 3 candidates", TestAutoDiceSimulateTop3);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -1028,6 +1031,48 @@ namespace JyxRemasterMod.Tests
             string checklist = TongfuMinigameLogic.FormatWhacAMoleUniqueChecklist(TongfuMinigameLogic.ParseAcquiredUniqueItems("#柳叶刀#乌蚕衣"));
             Assert(checklist.Contains("柳叶刀(已得)") && checklist.Contains("乌蚕衣(已得)"), "Owned WhacAMole uniques must show (已得)");
             Assert(checklist.Contains("金丝道袍(未得)") && checklist.Contains("黄金项链(未得)"), "Unowned WhacAMole uniques must show (未得)");
+        }
+
+        private static void TestAutoDiceBonusPool()
+        {
+            Random rng = new Random(12345);
+            for (int trial = 0; trial < 50; trial++)
+            {
+                int[] deltas = AutoDiceRollerLogic.RollDeltas(rng);
+                Assert(deltas.Length == AutoDiceRollerLogic.StatCount, "Must produce 10 deltas");
+                int sum = 0;
+                for (int i = 0; i < deltas.Length; i++)
+                {
+                    Assert(deltas[i] >= 0 && deltas[i] <= AutoDiceRollerLogic.TotalBonusPool, "Delta out of [0,40]");
+                    sum += deltas[i];
+                }
+                Assert(sum == AutoDiceRollerLogic.TotalBonusPool, "Total bonus pool must always equal 40");
+            }
+        }
+
+        private static void TestAutoDiceImpossibleTargets()
+        {
+            Assert(!AutoDiceRollerLogic.IsTargetImpossible(33, 73), "base+40 is theoretically reachable");
+            Assert(AutoDiceRollerLogic.IsTargetImpossible(33, 74), "base+41 is impossible");
+            Assert(!AutoDiceRollerLogic.IsTargetImpossible(33, -1), "Unset target (-1) is never impossible");
+        }
+
+        private static void TestAutoDiceSimulateTop3()
+        {
+            int[] baseStats = { 33, 37, 40, 41, 36, 43, 32, 25, 37, 36 };
+            int[] targets = { 53, -1, 50, -1, -1, -1, -1, -1, -1, -1 }; // 悟性≥53 (+20) AND 身法≥50 (+10)
+            AutoDiceSimulationResult res = AutoDiceRollerLogic.Simulate(baseStats, targets, AutoDiceMatchMode.All, 5000, new Random(42));
+            Assert(res.TotalAttempts >= 1 && res.TotalAttempts <= 5000, "Attempts within bound");
+            Assert(res.TopCandidates.Count >= 1 && res.TopCandidates.Count <= 3, "Kept 1..3 candidates");
+            if (res.MatchedExact)
+            {
+                AutoDiceCandidate best = res.TopCandidates[0];
+                Assert(best.ExactMatch && best.Stats[0] >= 53 && best.Stats[2] >= 50, "Exact match candidate must satisfy all targets");
+            }
+
+            int[] anyTargets = { 43, -1, 50, -1, -1, -1, -1, -1, -1, -1 };
+            AutoDiceSimulationResult anyRes = AutoDiceRollerLogic.Simulate(baseStats, anyTargets, AutoDiceMatchMode.Any, 1000, new Random(7));
+            Assert(anyRes.MatchedExact && (anyRes.TopCandidates[0].Stats[0] >= 43 || anyRes.TopCandidates[0].Stats[2] >= 50), "OR mode should match easily");
         }
     }
 }
