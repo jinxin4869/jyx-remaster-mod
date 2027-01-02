@@ -108,9 +108,9 @@ namespace JyxRemasterMod.Patches
         // 4. Replace GameEngine.SwitchGameScene("xilian", ...) with Normal + 3 Directed Focus modes
         [HarmonyPrefix]
         [HarmonyPatch(typeof(GameEngine), nameof(GameEngine.SwitchGameScene), new[] { typeof(string), typeof(string) })]
-        private static bool XilianSwitchScenePrefix(GameEngine __instance, string sceneType, string value)
+        private static bool XilianSwitchScenePrefix(GameEngine __instance, string type, string value)
         {
-            if (!string.Equals(sceneType, "xilian", StringComparison.Ordinal))
+            if (!string.Equals(type, "xilian", StringComparison.Ordinal))
             {
                 return true;
             }
