@@ -63,7 +63,9 @@ namespace JyxRemasterMod.Patches
         private static Text _moleProgressText;
         private static string _moleLastTfkz;
         private static bool _moleBriefingOpen;
+        private static bool _moleReadyToStart;
         private static float _moleOpenedAtTime;
+        private static GameObject _moleClickToStartOverlay;
 
         private static Font ResolveGameFont(GameObject dialogPanel)
         {
@@ -421,6 +423,7 @@ namespace JyxRemasterMod.Patches
             }
 
             _moleBriefingOpen = true;
+            _moleReadyToStart = false;
             _moleOpenedAtTime = Time.time;
             EnsureMoleUi(__instance);
             RefreshMoleLootStrip();
@@ -435,8 +438,8 @@ namespace JyxRemasterMod.Patches
                 return true;
             }
 
-            // Pause countdown & mole spawning while briefing card is open
-            if (_moleBriefingOpen)
+            // Pause countdown & mole spawning while briefing modal OR ready-to-start wait screen is active
+            if (_moleBriefingOpen || _moleReadyToStart)
             {
                 return false;
             }
@@ -450,7 +453,8 @@ namespace JyxRemasterMod.Patches
         {
             if (__instance == null
                 || !Plugin.OverrideConfig.EnableTongfuMinigameUi.Value
-                || _moleBriefingOpen)
+                || _moleBriefingOpen
+                || _moleReadyToStart)
             {
                 return;
             }
@@ -506,15 +510,35 @@ namespace JyxRemasterMod.Patches
             }
         }
 
-        private static void StartMoleAfterBriefing(WhacAMole instance)
+        private static void CloseMoleBriefing()
         {
             if (!_moleBriefingOpen) return;
-            float pausedDuration = Mathf.Max(0f, Time.time - _moleOpenedAtTime);
             _moleBriefingOpen = false;
+            _moleReadyToStart = true;
 
             if (_moleModalCanvas != null)
             {
                 _moleModalCanvas.SetActive(false);
+            }
+            if (_moleClickToStartOverlay != null)
+            {
+                _moleClickToStartOverlay.SetActive(true);
+            }
+            if (_moleScoreText != null)
+            {
+                _moleScoreText.text = "准备就绪  |  点击画面任意处开始 30 秒倒计时";
+            }
+        }
+
+        private static void StartMoleFromReady(WhacAMole instance)
+        {
+            if (!_moleReadyToStart) return;
+            float pausedDuration = Mathf.Max(0f, Time.time - _moleOpenedAtTime);
+            _moleReadyToStart = false;
+
+            if (_moleClickToStartOverlay != null)
+            {
+                _moleClickToStartOverlay.SetActive(false);
             }
 
             if (instance != null && MoleStartTimeField != null)
@@ -641,11 +665,26 @@ namespace JyxRemasterMod.Patches
             AddText(footRt, font, 14, ModTheme.InkTextSecondary, TextAnchor.MiddleCenter, footText);
 
             WhacAMole captured = instance;
-            CreateActionButton(modal, font, "开始点穴修炼（点击后开始 30 秒倒计时）", new Vector2(0f, 22f), new Vector2(390f, 44f), ModTheme.CinnabarSeal, delegate
-            {
-                StartMoleAfterBriefing(captured);
-            });
+            CreateActionButton(modal, font, "已知晓（返回画面后，再点击一次开始）", new Vector2(0f, 22f), new Vector2(380f, 44f), ModTheme.CinnabarSeal, CloseMoleBriefing);
             _moleModalCanvas.SetActive(_moleBriefingOpen);
+
+            // --- Ready-to-Start Click Catcher (unified 2-click start rhythm with Dodge) ---
+            if (_moleClickToStartOverlay != null) UnityEngine.Object.Destroy(_moleClickToStartOverlay);
+            _moleClickToStartOverlay = CreateOverlayCanvas("JyxMod_TongfuMoleReady", 130, true);
+            RectTransform readyRt = CreateRect("ReadyScrim", _moleClickToStartOverlay.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            Image readyImg = AddSolidImage(readyRt, new Color(0f, 0f, 0f, 0.01f));
+            Button readyBtn = readyRt.gameObject.AddComponent<Button>();
+            readyBtn.targetGraphic = readyImg;
+            readyBtn.onClick.AddListener(delegate
+            {
+                StartMoleFromReady(captured);
+            });
+
+            RectTransform hintRt = CreateRect("ReadyHint", readyRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 64f));
+            AddBorderedPanel(hintRt, new Color(0.133f, 0.110f, 0.086f, 0.88f), ModTheme.BronzeOuter, ModTheme.GoldInner);
+            RectTransform hintTxtRt = CreateRect("HintText", hintRt, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-24f, -12f));
+            AddText(hintTxtRt, font, 20, ModTheme.IvoryText, TextAnchor.MiddleCenter, "点击画面任意处开始（30 秒倒计时）");
+            _moleClickToStartOverlay.SetActive(false);
         }
 
         private static void RefreshMoleLootStrip()
