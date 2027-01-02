@@ -66,6 +66,10 @@ namespace JyxRemasterMod.Tests
             Run("LevelBreakthroughLogic scales caps R11=30, R21=35, R31=40 and Lv25/Lv30 damage bonuses", TestLevelBreakthroughLogic);
             Run("ItemRarityLogic expands R11+ slots to 6 and maps World A seal stamps & titles cleanly", TestItemRarityLogic);
             Run("WorldMapMemoLogic builds 6-item per-round repeatable challenge checklist accurately", TestPerRoundChecklist);
+            Run("TongfuMinigameLogic parses _tfkz acquired unique items ignoring empty tokens", TestTongfuParseAcquiredUniqueItems);
+            Run("TongfuMinigameLogic maps Dodge elapsed seconds to exact tiers and progress ratios", TestTongfuDodgeTiersAndProgress);
+            Run("TongfuMinigameLogic keeps acquired unique item names visible in Dodge tier summaries", TestTongfuDodgeSummaryKeepsAcquiredNames);
+            Run("TongfuMinigameLogic computes WhacAMole countdown ratio and unique loot checklist", TestTongfuWhacAMoleCountdownAndChecklist);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -961,6 +965,69 @@ namespace JyxRemasterMod.Tests
             Assert(AchievementHintLogic.GetActionableHint("越女传奇", "").Contains("天关"), "Tianguan hint must mention 天关");
             Assert(AchievementHintLogic.GetActionableHint("古墓弟子", "").Contains("古墓派"), "Sect hint must mention 古墓派");
             Assert(AchievementHintLogic.GetActionableHint("未知成就", "测试描述").Contains("测试描述"), "Fallback hint must show resource description");
+        }
+
+        private static void TestTongfuParseAcquiredUniqueItems()
+        {
+            HashSet<string> empty = TongfuMinigameLogic.ParseAcquiredUniqueItems(null);
+            Assert(empty.Count == 0, "Null _tfkz must return empty set");
+
+            HashSet<string> parsed = TongfuMinigameLogic.ParseAcquiredUniqueItems("#乌蚕衣##柳叶刀#金丝道袍# ");
+            Assert(parsed.Count == 3, "Expected 3 unique acquired items");
+            Assert(parsed.Contains("乌蚕衣") && parsed.Contains("柳叶刀") && parsed.Contains("金丝道袍"),
+                "Parsed _tfkz set must contain all non-empty tokens");
+        }
+
+        private static void TestTongfuDodgeTiersAndProgress()
+        {
+            Assert(TongfuMinigameLogic.GetDodgeTierIndex(0f) == -1, "0s is below first tier");
+            Assert(TongfuMinigameLogic.GetDodgeTierIndex(4.9f) == -1, "4.9s is below 5s tier");
+            Assert(TongfuMinigameLogic.GetDodgeTierIndex(5f) == 0, "5s = tier 0 (5-9s)");
+            Assert(TongfuMinigameLogic.GetDodgeTierIndex(10f) == 1, "10s = tier 1 (10-13s)");
+            Assert(TongfuMinigameLogic.GetDodgeTierIndex(14f) == 2, "14s = tier 2 (14-16s)");
+            Assert(TongfuMinigameLogic.GetDodgeTierIndex(17f) == 3, "17s = tier 3 (17-19s)");
+            Assert(TongfuMinigameLogic.GetDodgeTierIndex(20f) == 4, "20s = tier 4 (20-22s)");
+            Assert(TongfuMinigameLogic.GetDodgeTierIndex(23f) == 5, "23s = tier 5 (23s+)");
+            Assert(TongfuMinigameLogic.GetDodgeTierIndex(99f) == 5, "99s stays at max tier 5");
+
+            Assert(TongfuMinigameLogic.GetDodgeProgressRatio(-2f) == 0f, "Negative elapsed clamps to 0");
+            Assert(Math.Abs(TongfuMinigameLogic.GetDodgeProgressRatio(11.5f) - 0.5f) < 0.001f, "11.5s / 23s = 0.5");
+            Assert(TongfuMinigameLogic.GetDodgeProgressRatio(30f) == 1f, "Above 23s clamps to 1");
+
+            string before5 = TongfuMinigameLogic.FormatDodgeTierStatus(3.2f);
+            Assert(before5.Contains("未入档") && before5.Contains("1.8"), "Status before 5s must show remaining seconds to 5s tier");
+            string at19 = TongfuMinigameLogic.FormatDodgeTierStatus(19.6f);
+            Assert(at19.Contains("17–19秒") && at19.Contains("20–22秒") && at19.Contains("0.4"), "Status at 19.6s must show 0.4s to next tier");
+            Assert(TongfuMinigameLogic.FormatDodgeTierStatus(24f).Contains("最高档"), "Status at 24s must indicate max tier");
+        }
+
+        private static void TestTongfuDodgeSummaryKeepsAcquiredNames()
+        {
+            DodgeRewardTier tier20 = TongfuMinigameLogic.DodgeTiers[4]; // 20-22s (unique: 乌蚕衣)
+            HashSet<string> acquired = TongfuMinigameLogic.ParseAcquiredUniqueItems("#乌蚕衣");
+            string summary = TongfuMinigameLogic.FormatDodgeTierItemsSummary(tier20, acquired);
+            Assert(summary.Contains("乌蚕衣(已得)"), "Acquired unique item name must remain visible");
+            Assert(summary.Contains("已得限定：") && !summary.Contains("未得限定："), "Fully-owned tier must label owned without unowned");
+            Assert(summary.Contains("常驻：") && summary.Contains("天王保命丹"), "Consumables must stay listed");
+
+            DodgeRewardTier tier23 = TongfuMinigameLogic.DodgeTiers[5]; // 23s+ (uniques: 凌波微步图谱, 天下轻功总决)
+            HashSet<string> half = TongfuMinigameLogic.ParseAcquiredUniqueItems("#凌波微步图谱");
+            string mixed = TongfuMinigameLogic.FormatDodgeTierItemsSummary(tier23, half);
+            Assert(mixed.Contains("未得限定：天下轻功总决"), "Mixed tier must show unowned unique");
+            Assert(mixed.Contains("凌波微步图谱(已得)"), "Mixed tier must keep owned unique name");
+        }
+
+        private static void TestTongfuWhacAMoleCountdownAndChecklist()
+        {
+            Assert(TongfuMinigameLogic.GetWhacAMoleRemainingRatio(0f) == 1f, "0s elapsed = full remaining ratio 1");
+            Assert(Math.Abs(TongfuMinigameLogic.GetWhacAMoleRemainingRatio(15f) - 0.5f) < 0.001f, "15s elapsed = 0.5 remaining");
+            Assert(TongfuMinigameLogic.GetWhacAMoleRemainingRatio(30f) == 0f, "30s elapsed = 0 remaining");
+            Assert(TongfuMinigameLogic.GetWhacAMoleRemainingRatio(45f) == 0f, "Overtime clamps to 0");
+
+            Assert(!TongfuMinigameLogic.WhacAMoleUniqueSet.Contains("血刀"), "血刀 is repeatable (not in WhacAMole unique set)");
+            string checklist = TongfuMinigameLogic.FormatWhacAMoleUniqueChecklist(TongfuMinigameLogic.ParseAcquiredUniqueItems("#柳叶刀#乌蚕衣"));
+            Assert(checklist.Contains("柳叶刀(已得)") && checklist.Contains("乌蚕衣(已得)"), "Owned WhacAMole uniques must show (已得)");
+            Assert(checklist.Contains("金丝道袍(未得)") && checklist.Contains("黄金项链(未得)"), "Unowned WhacAMole uniques must show (未得)");
         }
     }
 }
