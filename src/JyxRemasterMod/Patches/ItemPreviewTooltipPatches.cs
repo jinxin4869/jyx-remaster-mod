@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -5,14 +6,12 @@ using UnityEngine.UI;
 namespace JyxRemasterMod.Patches
 {
     /// <summary>
-    /// v0.9.52 ItemPreviewPanelUI hover tooltip positioning fix:
-    /// Vanilla ItemPreviewPanelUI.Show() converts mousePosition with Camera.main.ScreenToWorldPoint
-    /// and writes the world coordinate directly into localPosition with a hardcoded y=84f, causing
-    /// tooltips to appear far away from the hovered item icon and spill below the bottom edge.
-    /// This postfix converts mousePosition properly into the parent RectTransform's local space,
-    /// places the tooltip right beside the cursor (auto-flipping left if near the right edge),
-    /// resizes height to fit long item descriptions, clamps cleanly inside the parent rect,
-    /// and brings the tooltip to the front so buttons never obscure it.
+    /// v0.9.60 ItemPreviewPanelUI hover tooltip positioning &amp; dynamic auto-fit:
+    /// - Converts mousePosition properly into the parent RectTransform's local space.
+    /// - Solid opaque black background + thin gold border (Plan A).
+    /// - Dynamically measures exact wrapped text height via TextGenerator (never stale layout),
+    ///   widens up to 560px and steps down font size if needed so 100% of lines always fit inside the box.
+    /// - Clamps cleanly inside the screen/parent bounds and renders above sibling buttons.
     /// </summary>
     [HarmonyPatch]
     internal static class ItemPreviewTooltipPatches
@@ -20,6 +19,11 @@ namespace JyxRemasterMod.Patches
         private const float CursorOffsetX = 22f;
         private const float CursorOffsetY = 18f;
         private const float EdgePadding = 12f;
+        private const float InnerPadX = 16f;
+        private const float InnerPadY = 16f;
+
+        private static readonly Dictionary<int, float> BaseWidths = new Dictionary<int, float>();
+        private static readonly Dictionary<int, int> BaseFontSizes = new Dictionary<int, int>();
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ItemPreviewPanelUI), nameof(ItemPreviewPanelUI.Show))]
@@ -50,9 +54,26 @@ namespace JyxRemasterMod.Patches
             }
 
             Rect parentRect = parentRt.rect;
-            float w = rt.rect.width > 1f ? rt.rect.width : Mathf.Abs(rt.sizeDelta.x);
+            RectTransform canvasRt = canvas != null ? canvas.GetComponent<RectTransform>() : null;
+            float availH = parentRect.height;
+            float availW = parentRect.width;
+            if (canvasRt != null && canvasRt.rect.height > availH)
+            {
+                availH = canvasRt.rect.height;
+                availW = canvasRt.rect.width;
+            }
+
+            int id = __instance.GetInstanceID();
+            float baseW;
+            if (!BaseWidths.TryGetValue(id, out baseW))
+            {
+                baseW = rt.rect.width > 1f ? rt.rect.width : Mathf.Abs(rt.sizeDelta.x);
+                if (baseW <= 1f) baseW = 380f;
+                BaseWidths[id] = baseW;
+            }
+
+            float w = baseW;
             float h = rt.rect.height > 1f ? rt.rect.height : Mathf.Abs(rt.sizeDelta.y);
-            if (w <= 1f) w = 360f;
             if (h <= 1f) h = 180f;
 
             // Solid opaque black background + thin gold frame (Plan A) so nothing behind bleeds through
@@ -69,7 +90,7 @@ namespace JyxRemasterMod.Patches
             outline.effectColor = new Color(0.737f, 0.596f, 0.361f, 1.0f);
             outline.effectDistance = new Vector2(1.5f, -1.5f);
 
-            // Expand black background height & anchor Text cleanly inside so no line overflows top/bottom
+            // Dynamically measure exact wrapped text height & fit 100% inside the black box
             Transform textTr = __instance.transform.FindChild("Text");
             if (textTr != null)
             {
@@ -77,25 +98,50 @@ namespace JyxRemasterMod.Patches
                 RectTransform txtRt = textTr.GetComponent<RectTransform>();
                 if (txt != null)
                 {
+                    int baseFont;
+                    if (!BaseFontSizes.TryGetValue(id, out baseFont))
+                    {
+                        baseFont = txt.fontSize > 0 ? txt.fontSize : 18;
+                        BaseFontSizes[id] = baseFont;
+                    }
+                    txt.fontSize = baseFont;
+
                     if (txtRt != null)
                     {
                         txtRt.anchorMin = Vector2.zero;
                         txtRt.anchorMax = Vector2.one;
-                        txtRt.offsetMin = new Vector2(14f, 14f);
-                        txtRt.offsetMax = new Vector2(-14f, -14f);
+                        txtRt.offsetMin = new Vector2(InnerPadX, InnerPadY);
+                        txtRt.offsetMax = new Vector2(-InnerPadX, -InnerPadY);
                     }
                     txt.horizontalOverflow = HorizontalWrapMode.Wrap;
                     txt.verticalOverflow = VerticalWrapMode.Overflow;
                     txt.alignment = TextAnchor.UpperLeft;
 
-                    float maxH = Mathf.Max(220f, parentRect.height - (EdgePadding * 2f));
-                    float prefH = txt.preferredHeight + 32f;
-                    float targetH = Mathf.Clamp(prefH, 120f, maxH);
-                    if (Mathf.Abs(targetH - h) > 2f)
+                    float maxH = Mathf.Max(260f, availH - (EdgePadding * 2f));
+                    float maxW = Mathf.Clamp(availW * 0.48f, baseW, 560f);
+
+                    float measuredH = MeasureTextHeight(txt, w - (InnerPadX * 2f));
+                    float neededH = measuredH + (InnerPadY * 2f) + 8f;
+
+                    // If too tall for the screen, widen the box first so lines wrap less
+                    if (neededH > maxH && maxW > w + 10f)
                     {
-                        h = targetH;
-                        rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, h);
+                        w = maxW;
+                        measuredH = MeasureTextHeight(txt, w - (InnerPadX * 2f));
+                        neededH = measuredH + (InnerPadY * 2f) + 8f;
                     }
+
+                    // If still too tall, step down fontSize gracefully so zero lines ever clip/overflow
+                    while (neededH > maxH && txt.fontSize > 12)
+                    {
+                        txt.fontSize = txt.fontSize - 1;
+                        measuredH = MeasureTextHeight(txt, w - (InnerPadX * 2f));
+                        neededH = measuredH + (InnerPadY * 2f) + 8f;
+                    }
+
+                    h = Mathf.Clamp(neededH, 100f, maxH);
+                    rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, w);
+                    rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, h);
                 }
             }
 
@@ -122,6 +168,19 @@ namespace JyxRemasterMod.Patches
             float px = left + (w * rt.pivot.x);
             float py = top - (h * (1f - rt.pivot.y));
             rt.localPosition = new Vector3(px, py, rt.localPosition.z);
+        }
+
+        private static float MeasureTextHeight(Text txt, float innerWidth)
+        {
+            if (txt == null) return 0f;
+            float w = Mathf.Max(120f, innerWidth);
+            string content = txt.text ?? string.Empty;
+            TextGenerationSettings settings = txt.GetGenerationSettings(new Vector2(w, 0f));
+            settings.horizontalOverflow = HorizontalWrapMode.Wrap;
+            settings.verticalOverflow = VerticalWrapMode.Overflow;
+            float ppu = Mathf.Max(1f, txt.pixelsPerUnit);
+            float genH = txt.cachedTextGeneratorForLayout.GetPreferredHeight(content, settings) / ppu;
+            return Mathf.Max(genH, txt.preferredHeight);
         }
     }
 }
