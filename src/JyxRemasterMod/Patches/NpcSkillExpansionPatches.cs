@@ -686,9 +686,9 @@ namespace JyxRemasterMod.Patches
                 if (root == null) return xml;
 
                 int added = 0;
-                added += EnsureMapSubEventUnit(doc, root, "南少林", "古碑试炼", "刻有南少林洪拳与如来神掌真意的古碑（全门派可挑战）", "mod_nanshaolin_trial_start", "mod_nanshaolin_trial_win");
-                added += EnsureMapSubEventUnit(doc, root, "少林后山", "达摩洞", "隐约传来炽烈指风，似有高僧在此参悟天竺佛指", "mod_damo_trial_start", "mod_damo_trial_win");
-                added += EnsureMapSubEventUnit(doc, root, "长安城郊", "无妄道人", "林间盘坐着一位研读《易经》无妄卦的世外高人", "mod_wuwang_trial_start", "mod_wuwang_trial_win");
+                added += EnsureMapSubEventUnit(doc, root, "南少林", "古碑试炼", "刻有南少林洪拳与如来神掌真意的古碑（全门派可挑战）", "头像.扫地僧", "mod_nanshaolin_trial_start", "mod_nanshaolin_trial_win");
+                added += EnsureMapSubEventUnit(doc, root, "少林后山", "达摩洞", "隐约传来炽烈指风，似有高僧在此参悟天竺佛指", "头像.扫地僧", "mod_damo_trial_start", "mod_damo_trial_win");
+                added += EnsureMapSubEventUnit(doc, root, "长安城郊", "无妄道人", "林间盘坐着一位研读《易经》无妄卦的世外高人", "头像.冲虚道长", "mod_wuwang_trial_start", "mod_wuwang_trial_win");
 
                 if (added > 0)
                 {
@@ -712,6 +712,7 @@ namespace JyxRemasterMod.Patches
             string mapName,
             string unitName,
             string unitDesc,
+            string imageKey,
             string startStory,
             string winStoryFlag)
         {
@@ -722,7 +723,7 @@ namespace JyxRemasterMod.Patches
             XmlElement unit = doc.CreateElement("mapunit");
             unit.SetAttribute("name", unitName);
             unit.SetAttribute("description", unitDesc);
-            unit.SetAttribute("pic", string.Empty);
+            unit.SetAttribute("pic", imageKey ?? string.Empty);
             unit.SetAttribute("x", "-1");
             unit.SetAttribute("y", "-1");
 
@@ -731,7 +732,7 @@ namespace JyxRemasterMod.Patches
             ev.SetAttribute("value", startStory);
             ev.SetAttribute("probability", "100");
             ev.SetAttribute("repeat", string.Empty);
-            ev.SetAttribute("image", string.Empty);
+            ev.SetAttribute("image", imageKey ?? string.Empty);
             ev.SetAttribute("description", string.Empty);
 
             XmlElement cond = doc.CreateElement("condition");

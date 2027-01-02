@@ -978,7 +978,7 @@ namespace JyxRemasterMod.Patches
             XmlElement unit = doc.CreateElement("mapunit");
             unit.SetAttribute("name", unitName);
             unit.SetAttribute("description", desc);
-            unit.SetAttribute("pic", string.Empty);
+            unit.SetAttribute("pic", "头像.刀客");
             unit.SetAttribute("x", "-1");
             unit.SetAttribute("y", "-1");
 
@@ -987,7 +987,7 @@ namespace JyxRemasterMod.Patches
             ev.SetAttribute("value", startStory);
             ev.SetAttribute("probability", "100");
             ev.SetAttribute("repeat", string.Empty);
-            ev.SetAttribute("image", string.Empty);
+            ev.SetAttribute("image", "头像.刀客");
             ev.SetAttribute("description", string.Empty);
 
             XmlElement cond = doc.CreateElement("condition");
