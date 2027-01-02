@@ -838,7 +838,7 @@ namespace JyxRemasterMod.Patches
 
             if (selectRt != null && !OriginalSelectMenuOffsetMax.ContainsKey(menuId))
             {
-                OriginalSelectMenuOffsetMax[menuId] = selectRt.offsetMax;
+                OriginalSelectMenuOffsetMax[menuId] = selectRt.anchoredPosition;
             }
 
             ItemSubFilterOption[] options = isBattleResult
@@ -850,15 +850,15 @@ namespace JyxRemasterMod.Patches
                 if (existing != null) existing.gameObject.SetActive(false);
                 if (selectRt != null && OriginalSelectMenuOffsetMax.ContainsKey(menuId))
                 {
-                    selectRt.offsetMax = OriginalSelectMenuOffsetMax[menuId];
+                    selectRt.anchoredPosition = OriginalSelectMenuOffsetMax[menuId];
                 }
                 return;
             }
 
             if (selectRt != null && OriginalSelectMenuOffsetMax.ContainsKey(menuId))
             {
-                Vector2 origMax = OriginalSelectMenuOffsetMax[menuId];
-                selectRt.offsetMax = new Vector2(origMax.x, origMax.y - SubFilterGridOffset);
+                Vector2 origPos = OriginalSelectMenuOffsetMax[menuId];
+                selectRt.anchoredPosition = new Vector2(origPos.x, origPos.y - SubFilterGridOffset);
             }
 
             GameObject barObj;
@@ -879,22 +879,22 @@ namespace JyxRemasterMod.Patches
             }
 
             RectTransform barRt = barObj.GetComponent<RectTransform>();
-            if (selectRt != null && OriginalSelectMenuOffsetMax.ContainsKey(menuId))
+            barRt.anchorMin = new Vector2(0.5f, 0.5f);
+            barRt.anchorMax = new Vector2(0.5f, 0.5f);
+            barRt.pivot = new Vector2(0f, 1f);
+            barRt.sizeDelta = new Vector2(900f, SubFilterBarHeight);
+
+            Transform bgTf = menu.transform.FindChild("_bg");
+            RectTransform bgRt = bgTf as RectTransform;
+            if (bgRt != null && bgRt.sizeDelta.x > 200f && bgRt.sizeDelta.y > 150f)
             {
-                barRt.anchorMin = new Vector2(selectRt.anchorMin.x, selectRt.anchorMax.y);
-                barRt.anchorMax = new Vector2(selectRt.anchorMax.x, selectRt.anchorMax.y);
-                barRt.pivot = new Vector2(0f, 1f);
-                Vector2 origMax = OriginalSelectMenuOffsetMax[menuId];
-                barRt.offsetMin = new Vector2(selectRt.offsetMin.x, origMax.y - SubFilterBarHeight);
-                barRt.offsetMax = new Vector2(origMax.x, origMax.y);
+                float leftEdge = bgRt.anchoredPosition.x - bgRt.sizeDelta.x * 0.5f;
+                float topEdge = bgRt.anchoredPosition.y + bgRt.sizeDelta.y * 0.5f;
+                barRt.anchoredPosition = new Vector2(leftEdge + 168f, topEdge - 50f);
             }
             else
             {
-                barRt.anchorMin = new Vector2(0.5f, 0.5f);
-                barRt.anchorMax = new Vector2(0.5f, 0.5f);
-                barRt.pivot = new Vector2(0.5f, 1f);
-                barRt.sizeDelta = new Vector2(820f, SubFilterBarHeight);
-                barRt.anchoredPosition = new Vector2(60f, 240f);
+                barRt.anchoredPosition = new Vector2(-472f, 256f);
             }
 
             Text sample = menu.GetComponentInChildren<Text>();
