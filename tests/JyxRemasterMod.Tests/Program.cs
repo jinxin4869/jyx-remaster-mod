@@ -75,6 +75,7 @@ namespace JyxRemasterMod.Tests
             Run("AutoDiceRollerLogic supports AND/OR matching and keeps Top 3 candidates", TestAutoDiceSimulateTop3);
             Run("TongfuMinigameLogic prioritizes unowned uniques and weights 雷震剑法秘籍 at 3x", TestTongfuWeightedPool);
             Run("WudaoTournamentLogic rebalances Canzhang VIP shop prices (Plan B: 20/12/8/4)", TestWudaoCanzhangRebalance);
+            Run("RefiningLogic enables dynamic pool coexistence, enforces 2-slot cap, and applies 3x focus weights", TestRefiningLogic);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -1108,6 +1109,36 @@ namespace JyxRemasterMod.Tests
             Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(2, "玄阳离火功残章") == 12, "玄阳离火功 = 12");
             Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(2, "青莲掌法残章") == 8, "VIP3 NPC = 8");
             Assert(WudaoTournamentLogic.ComputeRebalancedCanzhangPrice(1, "五虎断门刀残章") == 8, "五虎断门刀 = 8");
+        }
+
+        private static void TestRefiningLogic()
+        {
+            Assert(RefiningLogic.IsDynamicPoolTrigger("attribute"), "attribute must be dynamic pool");
+            Assert(RefiningLogic.IsDynamicPoolTrigger("powerup_aoyi"), "powerup_aoyi must be dynamic pool");
+            Assert(!RefiningLogic.IsDynamicPoolTrigger("attack"), "attack is not dynamic pool");
+
+            Assert(RefiningLogic.GetFocusCost(RefiningFocus.Normal) == 1, "Normal cost = 1");
+            Assert(RefiningLogic.GetFocusCost(RefiningFocus.Growth) == 3, "Growth cost = 3");
+            Assert(RefiningLogic.GetFocusCost(RefiningFocus.Martial) == 3, "Martial cost = 3");
+            Assert(RefiningLogic.GetFocusCost(RefiningFocus.Combat) == 3, "Combat cost = 3");
+
+            Assert(RefiningLogic.GetWeightMultiplier("attribute", RefiningFocus.Growth) == 3, "Growth boosts attribute 3x");
+            Assert(RefiningLogic.GetWeightMultiplier("powerup_aoyi", RefiningFocus.Martial) == 3, "Martial boosts aoyi 3x");
+            Assert(RefiningLogic.GetWeightMultiplier("critical", RefiningFocus.Combat) == 3, "Combat boosts critical 3x");
+            Assert(RefiningLogic.GetWeightMultiplier("attribute", RefiningFocus.Normal) == 1, "Normal has 1x weight");
+
+            Assert(RefiningLogic.AdjustLv7Weight(7, 7, "powerup_aoyi", 100) == 40, "Lv7 aoyi 100->40");
+            Assert(RefiningLogic.AdjustLv7Weight(6, 7, "powerup_jianfa", 5) == 12, "Lv6-7 jianfa 5->12");
+
+            // Distinct attribute allowed, duplicate blocked, 3rd attribute blocked by cap=2
+            var names1 = new[] { "attribute" };
+            var args1 = new[] { "耍刀技巧" };
+            Assert(RefiningLogic.CanAddTrigger("attribute", "使剑技巧", true, names1, args1, 2), "Different attribute allowed");
+            Assert(!RefiningLogic.CanAddTrigger("attribute", "耍刀技巧", true, names1, args1, 2), "Duplicate attribute blocked");
+
+            var names2 = new[] { "attribute", "attribute" };
+            var args2 = new[] { "耍刀技巧", "使剑技巧" };
+            Assert(!RefiningLogic.CanAddTrigger("attribute", "臂力", true, names2, args2, 2), "3rd attribute blocked by max=2 cap");
         }
     }
 }
