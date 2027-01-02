@@ -136,6 +136,38 @@ namespace JyxRemasterMod.Logic
             return count;
         }
 
+        public sealed class RoundChallengeItem
+        {
+            public string Label { get; }
+            public bool Completed { get; }
+
+            public RoundChallengeItem(string label, bool completed)
+            {
+                Label = label;
+                Completed = completed;
+            }
+        }
+
+        public static RoundChallengeItem[] BuildPerRoundChecklist(
+            bool daohuangClaimed,
+            Func<string, bool> hasStoryFinished)
+        {
+            Func<string, bool> finished = hasStoryFinished ?? (_ => false);
+            bool weimingDone = finished("mod_weiming_boss_win")
+                || finished("mod_weiming_good_win")
+                || finished("mod_weiming_evil_win");
+
+            return new[]
+            {
+                new RoundChallengeItem("刀皇试炼", daohuangClaimed),
+                new RoundChallengeItem("八荒秘籍", finished("mod_bahuang_manual_event")),
+                new RoundChallengeItem("宇文逸・纯阳", finished("mod_yuwenyi_wudang_win")),
+                new RoundChallengeItem("宗师宇文逸", finished("mod_yuwenyi_boss_win")),
+                new RoundChallengeItem("葵花三连战", finished("mod_kuihua_sanguo_win")),
+                new RoundChallengeItem("东方未明", weimingDone)
+            };
+        }
+
         private static MemoEntry EvaluateLudingji(Func<string, bool> finished)
         {
             if (finished("鹿鼎记_神龙教当教主")

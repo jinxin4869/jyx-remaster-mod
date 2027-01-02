@@ -65,6 +65,7 @@ namespace JyxRemasterMod.Tests
             Run("GuestHeroEventsLogic validates portrait mappings and Wudang Taiji quiz answers", TestGuestHeroEventsLogic);
             Run("LevelBreakthroughLogic scales caps R11=30, R21=35, R31=40 and Lv25/Lv30 damage bonuses", TestLevelBreakthroughLogic);
             Run("ItemRarityLogic expands R11+ slots to 6 and maps World A seal stamps & titles cleanly", TestItemRarityLogic);
+            Run("WorldMapMemoLogic builds 6-item per-round repeatable challenge checklist accurately", TestPerRoundChecklist);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -930,6 +931,20 @@ namespace JyxRemasterMod.Tests
             Assert(ItemRarityLogic.GetStyle(6).SealGlyph == "神" && ItemRarityLogic.GetStyle(6).UseGoldBorder, "6 slots = 神 with gold border");
             Assert(ItemRarityLogic.FormatDetailTitle("玄铁剑", 6) == "玄铁剑 +6", "Title suffix mismatch");
             Assert(ItemRarityLogic.FormatDetailSlotSummary("武器", 5, 6).Contains("神话") && ItemRarityLogic.FormatDetailSlotSummary("武器", 5, 6).Contains("5/6"), "Slot summary mismatch");
+        }
+
+        private static void TestPerRoundChecklist()
+        {
+            WorldMapMemoLogic.RoundChallengeItem[] items = WorldMapMemoLogic.BuildPerRoundChecklist(
+                true,
+                k => k == "mod_yuwenyi_wudang_win" || k == "mod_weiming_good_win");
+
+            Assert(items.Length == 6, "Must return 6 per-round checklist entries");
+            Assert(items[0].Label == "刀皇试炼" && items[0].Completed, "刀皇试炼 should be completed");
+            Assert(items[1].Label == "八荒秘籍" && !items[1].Completed, "八荒秘籍 should be pending");
+            Assert(items[2].Label == "宇文逸・纯阳" && items[2].Completed, "宇文逸・纯阳 should be completed");
+            Assert(items[4].Label == "葵花三连战" && !items[4].Completed, "葵花三连战 should be pending");
+            Assert(items[5].Label == "东方未明" && items[5].Completed, "东方未明 should be completed via good route");
         }
 
         private static void TestAchievementHintLogic()

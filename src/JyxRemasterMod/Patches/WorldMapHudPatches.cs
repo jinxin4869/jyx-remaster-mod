@@ -433,8 +433,80 @@ namespace JyxRemasterMod.Patches
             // Current-round quick overview card at bottom-right
             rightY -= 6f;
             CreateHorizontalRule(rightCol, layer, rightY);
-            rightY -= 14f;
+            rightY -= 12f;
+            CreatePerRoundChecklistCard(rightCol, layer, uiFont, detailSize, rightY);
+            rightY -= 78f;
             CreateRoundSummaryCard(rightCol, layer, uiFont, titleSize, detailSize, rightY);
+        }
+
+        private static void CreatePerRoundChecklistCard(Transform parent, int layer, Font uiFont, int fontSize, float y)
+        {
+            bool daohuangDone = SaberExpansionPatches.HasClaimedDaohuangThisRound();
+            WorldMapMemoLogic.RoundChallengeItem[] items = WorldMapMemoLogic.BuildPerRoundChecklist(
+                daohuangDone,
+                key => RuntimeData.Instance != null
+                    && RuntimeData.Instance.KeyValues != null
+                    && RuntimeData.Instance.KeyValues.ContainsKey(key));
+
+            GameObject card = new GameObject("PerRoundChecklistCard", typeof(RectTransform), typeof(Image));
+            card.layer = layer;
+            card.transform.SetParent(parent, false);
+            RectTransform rt = card.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(0f, y);
+            rt.sizeDelta = new Vector2(0f, 70f);
+
+            Image bg = card.GetComponent<Image>();
+            bg.sprite = ModTheme.GetSolidSprite();
+            bg.color = new Color(ModTheme.XuanPaperSub.r, ModTheme.XuanPaperSub.g, ModTheme.XuanPaperSub.b, 0.90f);
+            Outline ol = card.AddComponent<Outline>();
+            ol.effectColor = ModTheme.GoldInner;
+            ol.effectDistance = new Vector2(1f, -1f);
+
+            GameObject hdrObj = new GameObject("Header", typeof(RectTransform), typeof(Text));
+            hdrObj.layer = layer;
+            hdrObj.transform.SetParent(card.transform, false);
+            RectTransform hrt = hdrObj.GetComponent<RectTransform>();
+            hrt.anchorMin = new Vector2(0f, 1f);
+            hrt.anchorMax = new Vector2(1f, 1f);
+            hrt.pivot = new Vector2(0f, 1f);
+            hrt.offsetMin = new Vector2(10f, -22f);
+            hrt.offsetMax = new Vector2(-10f, -4f);
+            Text ht = hdrObj.GetComponent<Text>();
+            if (uiFont != null) ht.font = uiFont;
+            ht.text = "本周目可重复挑战记录";
+            ht.fontSize = Math.Max(13, fontSize - 1);
+            ht.fontStyle = FontStyle.Bold;
+            ht.color = ModTheme.CinnabarHeading;
+
+            // Compact 3x2 grid of crisp seal markers
+            for (int i = 0; i < items.Length; i++)
+            {
+                int col = i % 3;
+                int row = i / 3;
+                WorldMapMemoLogic.RoundChallengeItem it = items[i];
+
+                GameObject cell = new GameObject("Item_" + i, typeof(RectTransform), typeof(Text));
+                cell.layer = layer;
+                cell.transform.SetParent(card.transform, false);
+                RectTransform crt = cell.GetComponent<RectTransform>();
+                crt.anchorMin = new Vector2(0f, 1f);
+                crt.anchorMax = new Vector2(0f, 1f);
+                crt.pivot = new Vector2(0f, 1f);
+                crt.anchoredPosition = new Vector2(10f + col * 142f, -25f - row * 21f);
+                crt.sizeDelta = new Vector2(138f, 19f);
+
+                Text ct = cell.GetComponent<Text>();
+                if (uiFont != null) ct.font = uiFont;
+                ct.supportRichText = true;
+                ct.fontSize = Math.Max(12, fontSize - 1);
+                ct.color = ModTheme.InkTextPrimary;
+                ct.text = it.Completed
+                    ? string.Format("<color=#225C44>■</color> {0}", it.Label)
+                    : string.Format("<color=#9E2B22>□</color> {0}", it.Label);
+            }
         }
 
         private static Transform CreateColumnContainer(Transform parent, int layer, string name, float xOffset, float width)
