@@ -519,6 +519,7 @@ namespace JyxRemasterMod.Patches
                 .Replace("<color='yellow'>", "<color='#B45309'>")
                 .Replace("<color='green'>", "<color='#1E7E45'>")
                 .Replace("<color='red'>", "<color='#C0392B'>")
+                .Replace("<color='blue'>", "<color='#1D4D6B'>")
                 .Replace("<color='magenta'>", "<color='#8E24AA'>");
         }
     }

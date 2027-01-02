@@ -275,6 +275,65 @@ namespace JyxRemasterMod.Patches
             {
                 UiSkinService.TryApplySkin(__instance.JingshuButtonObj.GetComponent<Image>(), "equip_slot_jingshu", true, true);
             }
+
+            BoostRolePanelScrollSensitivity(__instance);
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(RolePanelUI), "RefreshTalents")]
+        private static void RolePanelRefreshTalentsPolishPostfix(RolePanelUI __instance)
+        {
+            if (__instance == null)
+            {
+                return;
+            }
+
+            // 1. Normalize unreadable vanilla <color='yellow'> / <color='cyan'> / <color='blue'> on Xuan paper
+            if (__instance.TianfuTextObj != null)
+            {
+                Text tianfuText = __instance.TianfuTextObj.GetComponent<Text>();
+                if (tianfuText != null && !string.IsNullOrEmpty(tianfuText.text))
+                {
+                    tianfuText.text = AoyiPatches.NormalizeXuanPaperRichText(tianfuText.text);
+
+                    Outline[] outlines = __instance.TianfuTextObj.GetComponents<Outline>();
+                    for (int i = 0; i < outlines.Length; i++) outlines[i].enabled = false;
+                    Shadow[] shadows = __instance.TianfuTextObj.GetComponents<Shadow>();
+                    for (int i = 0; i < shadows.Length; i++) shadows[i].enabled = false;
+
+                    // Ensure scroll content height comfortably accommodates all talents without clipping bottom lines
+                    RectTransform textRt = __instance.TianfuTextObj.GetComponent<RectTransform>();
+                    if (textRt != null)
+                    {
+                        float prefH = tianfuText.preferredHeight;
+                        if (prefH > 0f && textRt.sizeDelta.y < prefH + 32f)
+                        {
+                            textRt.sizeDelta = new Vector2(textRt.sizeDelta.x, prefH + 32f);
+                        }
+                    }
+                }
+            }
+
+            // 2. Boost TianfuPanel ScrollRect wheel sensitivity from Unity's tiny default (1px/notch) to 40px/notch
+            BoostRolePanelScrollSensitivity(__instance);
+        }
+
+        private static void BoostRolePanelScrollSensitivity(RolePanelUI panel)
+        {
+            if (panel == null)
+            {
+                return;
+            }
+
+            ScrollRect[] rects = panel.GetComponentsInChildren<ScrollRect>(true);
+            for (int i = 0; i < rects.Length; i++)
+            {
+                ScrollRect sr = rects[i];
+                if (sr != null && sr.scrollSensitivity < 36f)
+                {
+                    sr.scrollSensitivity = 40f;
+                }
+            }
         }
 
         [HarmonyPostfix] [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.SetFocusShuxing))]
@@ -287,10 +346,18 @@ namespace JyxRemasterMod.Patches
         private static void RoleFocusJinengHighlightPostfix(RolePanelUI __instance) => SyncRoleTabHighlight(__instance, 2);
 
         [HarmonyPostfix] [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.SetFocusTianfu))]
-        private static void RoleFocusTianfuHighlightPostfix(RolePanelUI __instance) => SyncRoleTabHighlight(__instance, 3);
+        private static void RoleFocusTianfuHighlightPostfix(RolePanelUI __instance)
+        {
+            SyncRoleTabHighlight(__instance, 3);
+            BoostRolePanelScrollSensitivity(__instance);
+        }
 
         [HarmonyPostfix] [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.SetFocusLiezhuan))]
-        private static void RoleFocusLiezhuanHighlightPostfix(RolePanelUI __instance) => SyncRoleTabHighlight(__instance, 4);
+        private static void RoleFocusLiezhuanHighlightPostfix(RolePanelUI __instance)
+        {
+            SyncRoleTabHighlight(__instance, 4);
+            BoostRolePanelScrollSensitivity(__instance);
+        }
 
         private static string ResolveRoleTabLabel(string childName, int index)
         {

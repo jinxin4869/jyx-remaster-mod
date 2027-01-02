@@ -172,6 +172,53 @@ namespace JyxRemasterMod.Patches
             }
         }
 
+        // [C2b] Difficulty- & Round-scaled Yuanbao drops (normal battles + optional Zhenlongqiju difficulty bonus)
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(BonusLogic), "CalcYuanbao")]
+        private static bool BonusCalcYuanbaoDifficultyPrefix(BonusLogic __instance)
+        {
+            if (__instance == null
+                || RuntimeData.Instance == null
+                || RuntimeData.Instance.gameEngine == null)
+            {
+                return true;
+            }
+
+            if (RuntimeData.Instance.gameEngine.battleType == BattleType.Zhenlongqiju)
+            {
+                if (!Plugin.OverrideConfig.EnableZhenlongDifficultyYuanbaoBonus.Value)
+                {
+                    return true;
+                }
+
+                __instance.Yuanbao = YuanbaoDropLogic.ComputeZhenlongqijuYuanbao(
+                    GlobalData.ZhenlongqijuLevel,
+                    RuntimeData.Instance.GameMode,
+                    true);
+                return false;
+            }
+
+            if (!Plugin.OverrideConfig.EnableDifficultyYuanbaoScaling.Value)
+            {
+                return true;
+            }
+
+            double rate = YuanbaoDropLogic.GetNormalBattleDropRate(
+                RuntimeData.Instance.GameMode,
+                RuntimeData.Instance.Round);
+            if (Tools.ProbabilityTest(rate))
+            {
+                __instance.Yuanbao = YuanbaoDropLogic.GetNormalBattleDropAmount(
+                    RuntimeData.Instance.GameMode,
+                    RuntimeData.Instance.Round);
+            }
+            else
+            {
+                __instance.Yuanbao = 0;
+            }
+            return false;
+        }
+
         // [C3] Expand Squirrel Inn chest capacity via configurable bonus slots
         [HarmonyPostfix]
         [HarmonyPatch(typeof(RuntimeData), nameof(RuntimeData.MaxXiangziItemCount), MethodType.Getter)]

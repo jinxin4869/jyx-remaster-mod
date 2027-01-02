@@ -358,8 +358,8 @@ namespace JyxRemasterMod.Patches
                 {
                     trt.anchorMin = Vector2.zero;
                     trt.anchorMax = Vector2.one;
-                    trt.offsetMin = new Vector2(12f, 10f);
-                    trt.offsetMax = new Vector2(-12f, -10f);
+                    trt.offsetMin = new Vector2(16f, 14f);
+                    trt.offsetMax = new Vector2(-16f, -14f);
                 }
             }
         }
@@ -370,9 +370,47 @@ namespace JyxRemasterMod.Patches
             RectTransform rootRt = tooltipTextObj.transform.parent.GetComponent<RectTransform>();
             if (rootRt == null) return;
 
-            float width = buffCount > 0 ? 316f : 228f;
-            float height = Mathf.Clamp(72f + buffCount * 24f, 76f, 260f);
-            rootRt.sizeDelta = new Vector2(width, height);
+            // Keep single-line "生命 xxxx/xxxx　内力 xxxx/xxxx" from ever wrapping onto a second line
+            float minWidth = buffCount > 0 ? 344f : 296f;
+            float measuredWidth = minWidth;
+            try
+            {
+                string[] lines = tooltipText.text != null ? tooltipText.text.Split('\n') : null;
+                if (lines != null && lines.Length >= 2)
+                {
+                    TextGenerationSettings settings = tooltipText.GetGenerationSettings(new Vector2(600f, 120f));
+                    settings.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    TextGenerator gen = tooltipText.cachedTextGeneratorForLayout;
+                    float headerLineW = gen.GetPreferredWidth(lines[1], settings) / Mathf.Max(1f, tooltipText.pixelsPerUnit);
+                    float titleLineW = gen.GetPreferredWidth(lines[0], settings) / Mathf.Max(1f, tooltipText.pixelsPerUnit);
+                    float needed = Mathf.Max(headerLineW, titleLineW) + 40f;
+                    measuredWidth = Mathf.Clamp(Mathf.Max(minWidth, needed), minWidth, 420f);
+                }
+            }
+            catch
+            {
+                measuredWidth = minWidth;
+            }
+
+            // Apply width first so preferredHeight reflects actual wrapped line count cleanly
+            rootRt.sizeDelta = new Vector2(measuredWidth, 320f);
+            float minHeight = buffCount == 0 ? 88f : (82f + buffCount * 24f);
+            float contentHeight = minHeight;
+            try
+            {
+                float prefH = tooltipText.preferredHeight;
+                if (prefH > 0f)
+                {
+                    contentHeight = Mathf.Max(minHeight, prefH + 30f);
+                }
+            }
+            catch
+            {
+                contentHeight = minHeight;
+            }
+
+            float finalHeight = Mathf.Clamp(contentHeight, 88f, 300f);
+            rootRt.sizeDelta = new Vector2(measuredWidth, finalHeight);
         }
 
         private static void RenderSealTallyStrip(Transform bgTr, List<BuffHudSnapshot> ordered)

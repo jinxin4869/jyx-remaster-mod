@@ -20,8 +20,7 @@ namespace JyxRemasterMod.Patches
         [HarmonyPatch(typeof(SceneSelectUI), nameof(SceneSelectUI.towerGetBonusStory))]
         private static void TowerGetBonusStoryPostfix(SceneSelectUI __instance, ref Story __result)
         {
-            if (!Plugin.OverrideConfig.EnableTianguanGuaranteedToken.Value
-                || __result == null
+            if (__result == null
                 || RuntimeData.Instance == null
                 || RuntimeData.Instance.gameEngine == null)
             {
@@ -30,10 +29,37 @@ namespace JyxRemasterMod.Patches
 
             GameEngine gm = RuntimeData.Instance.gameEngine;
             if (gm.currentTower == null
-                || !string.Equals(gm.currentTower.Key, TianguanRewardLogic.JianghuYirenTowerKey, StringComparison.Ordinal)
                 || gm.currentTower.Maps == null
                 || gm.currentTower.Maps.Count == 0
                 || gm.CurrentTowerIndex != gm.currentTower.Maps.Count - 1)
+            {
+                return;
+            }
+
+            // 1. Repair vanilla v1.0.0.4 missing <nick> tags on 4 Tianguan towers
+            if (Plugin.OverrideConfig.FixTianguanMissingAchievements.Value)
+            {
+                string clearNick = TianguanRewardLogic.GetClearAchievementNick(gm.currentTower.Key);
+                if (!string.IsNullOrEmpty(clearNick)
+                    && (GlobalData.Nicks == null || !GlobalData.Nicks.Contains(clearNick)))
+                {
+                    GlobalData.addNick(clearNick);
+
+                    StoryAction nickLine = new StoryAction();
+                    nickLine.type = "DIALOG";
+                    nickLine.value = "主角#解锁天关成就：【" + clearNick + "】！";
+                    __result.Actions.Add(nickLine);
+
+                    if (Plugin.OverrideConfig.VerboseLogging.Value)
+                    {
+                        Plugin.Log.LogInfo("[Tianguan] Unlocked repaired Tianguan achievement: " + clearNick);
+                    }
+                }
+            }
+
+            // 2. Guaranteed unowned Tianguan token upon clearing all 5 stages of 江湖异人
+            if (!Plugin.OverrideConfig.EnableTianguanGuaranteedToken.Value
+                || !string.Equals(gm.currentTower.Key, TianguanRewardLogic.JianghuYirenTowerKey, StringComparison.Ordinal))
             {
                 return;
             }

@@ -56,6 +56,8 @@ namespace JyxRemasterMod.Tests
             Run("BattleHudLogic maps 1-char seal glyphs and Xuan-paper hover effect explanations cleanly", TestBattleHudSealGlyphsAndXuanTooltip);
             Run("AchievementLegacyBonusLogic accumulates 10/25/45/65/80 achievement tiers cleanly", TestAchievementLegacyTiers);
             Run("AchievementLegacyBonusLogic applies catch-up EXP below maxRound, stops at frontier, and adds round supplies", TestCatchUpAndRoundMilestones);
+            Run("YuanbaoDropLogic scales normal battle rate/quantity and Zhenlongqiju bonus by difficulty & Round", TestYuanbaoDropScaling);
+            Run("TianguanRewardLogic maps the 4 missing vanilla Tianguan tower keys to exact achievement nicks", TestTianguanMissingAchievementMapping);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -795,6 +797,43 @@ namespace JyxRemasterMod.Tests
             Assert(frontierR12.Silver == 8000 + 15000, "Round 10+ milestone must add +15000 silver on top of achievement silver");
             string summary = AchievementLegacyBonusLogic.BuildLogSummary(restartR1);
             Assert(summary.Contains("追赶加速中") && summary.Contains("78项成就"), "Log summary must explain active tiers and catch-up");
+        }
+
+        private static void TestYuanbaoDropScaling()
+        {
+            // Normal difficulty preserves vanilla 0.5% x 1
+            Assert(Math.Abs(YuanbaoDropLogic.GetNormalBattleDropRate("normal", 10) - 0.005) < 0.0001, "Normal rate must stay 0.5%");
+            Assert(YuanbaoDropLogic.GetNormalBattleDropAmount("normal", 12) == 1, "Normal amount must stay 1");
+
+            // Hard difficulty: 1.0%, 1 in R1-4, 2 in R5+
+            Assert(Math.Abs(YuanbaoDropLogic.GetNormalBattleDropRate("hard", 3) - 0.010) < 0.0001, "Hard rate must be 1.0%");
+            Assert(YuanbaoDropLogic.GetNormalBattleDropAmount("hard", 4) == 1, "Hard R4 amount must be 1");
+            Assert(YuanbaoDropLogic.GetNormalBattleDropAmount("hard", 5) == 2, "Hard R5+ amount must be 2");
+
+            // Crazy difficulty: 1.5% + (R-1)*0.2% capped at 4.0%, 1 + R/4 capped at 4
+            Assert(Math.Abs(YuanbaoDropLogic.GetNormalBattleDropRate("crazy", 1) - 0.015) < 0.0001, "Crazy R1 rate must be 1.5%");
+            Assert(Math.Abs(YuanbaoDropLogic.GetNormalBattleDropRate("crazy", 11) - 0.035) < 0.0001, "Crazy R11 rate must be 3.5%");
+            Assert(Math.Abs(YuanbaoDropLogic.GetNormalBattleDropRate("crazy", 20) - 0.040) < 0.0001, "Crazy rate must cap at 4.0%");
+            Assert(YuanbaoDropLogic.GetNormalBattleDropAmount("crazy", 3) == 1, "Crazy R3 amount must be 1");
+            Assert(YuanbaoDropLogic.GetNormalBattleDropAmount("crazy", 7) == 2, "Crazy R7 amount must be 2");
+            Assert(YuanbaoDropLogic.GetNormalBattleDropAmount("crazy", 11) == 3, "Crazy R11 amount must be 3");
+            Assert(YuanbaoDropLogic.GetNormalBattleDropAmount("crazy", 12) == 4, "Crazy R12 amount must be 4");
+            Assert(YuanbaoDropLogic.GetNormalBattleDropAmount("crazy", 25) == 4, "Crazy amount must cap at 4");
+
+            // Zhenlongqiju difficulty bonus: vanilla (Lv/2 + 1) + 0/1/2
+            Assert(YuanbaoDropLogic.ComputeZhenlongqijuYuanbao(10, "normal", true) == 6, "Zhenlong Lv10 normal = 6");
+            Assert(YuanbaoDropLogic.ComputeZhenlongqijuYuanbao(10, "hard", true) == 7, "Zhenlong Lv10 hard = 7 (+1)");
+            Assert(YuanbaoDropLogic.ComputeZhenlongqijuYuanbao(10, "crazy", true) == 8, "Zhenlong Lv10 crazy = 8 (+2)");
+            Assert(YuanbaoDropLogic.ComputeZhenlongqijuYuanbao(10, "crazy", false) == 6, "Zhenlong bonus disabled must return vanilla 6");
+        }
+
+        private static void TestTianguanMissingAchievementMapping()
+        {
+            Assert(TianguanRewardLogic.GetClearAchievementNick("决战光明顶") == "决战光明顶", "Guangmingding nick mismatch");
+            Assert(TianguanRewardLogic.GetClearAchievementNick("林平之的复仇") == "林平之复仇", "Lin Pingzhi nick mismatch");
+            Assert(TianguanRewardLogic.GetClearAchievementNick("血战少室山") == "血战少林", "Shaoshi Mountain nick mismatch");
+            Assert(TianguanRewardLogic.GetClearAchievementNick("越女剑") == "越女传奇", "Yuenvjian nick mismatch");
+            Assert(TianguanRewardLogic.GetClearAchievementNick("江湖异人") == null, "Unmapped tower must return null");
         }
     }
 }

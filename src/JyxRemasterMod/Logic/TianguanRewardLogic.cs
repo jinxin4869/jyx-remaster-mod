@@ -57,5 +57,26 @@ namespace JyxRemasterMod.Logic
             int idx = Math.Abs(fallbackIndex) % AllTianguanTokens.Length;
             return new[] { AllTianguanTokens[idx] };
         }
+
+        /// <summary>
+        /// Maps the 4 vanilla Tianguan towers whose &lt;nick&gt; tags were omitted in towers.xml
+        /// back to their exact achievement keys defined in resource.xml.
+        /// </summary>
+        public static string GetClearAchievementNick(string towerKey)
+        {
+            if (string.IsNullOrEmpty(towerKey))
+            {
+                return null;
+            }
+
+            switch (towerKey)
+            {
+                case "决战光明顶": return "决战光明顶";
+                case "林平之的复仇": return "林平之复仇";
+                case "血战少室山": return "血战少林";
+                case "越女剑": return "越女传奇";
+                default: return null;
+            }
+        }
     }
 }

@@ -90,6 +90,9 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnablePortableGlobalDataBackup { get; }
         public ConfigEntry<bool> EnableV1005BugFixes { get; }
         public ConfigEntry<bool> EnableAchievementLegacyBonus { get; }
+        public ConfigEntry<bool> EnableDifficultyYuanbaoScaling { get; }
+        public ConfigEntry<bool> EnableZhenlongDifficultyYuanbaoBonus { get; }
+        public ConfigEntry<bool> FixTianguanMissingAchievements { get; }
 
         public string ModRootPath { get; }
 
@@ -542,6 +545,24 @@ namespace JyxRemasterMod.Core
                 "EnableAchievementLegacyBonus",
                 true,
                 "[Progression] Grant cumulative Achievement Legacy rewards (10/25/45/65/80 nicks), Veteran Catch-Up EXP boost (1.25x..2.0x below historical max_round), and Round Milestone opening supplies.");
+
+            EnableDifficultyYuanbaoScaling = config.Bind(
+                "QualityOfLife",
+                "EnableDifficultyYuanbaoScaling",
+                true,
+                "[Progression] Scale normal-battle Yuanbao drop rate and quantity by battle difficulty and Round (Plan A Balanced: Normal 0.5%x1 / Hard 1.0%x1-2 / Crazy 1.5%-4.0%x1-4).");
+
+            EnableZhenlongDifficultyYuanbaoBonus = config.Bind(
+                "QualityOfLife",
+                "EnableZhenlongDifficultyYuanbaoBonus",
+                true,
+                "[Progression] Add difficulty bonus Yuanbao on Zhenlongqiju victory (Hard +1 / Crazy +2 on top of vanilla Level/2+1).");
+
+            FixTianguanMissingAchievements = config.Bind(
+                "BugFixes",
+                "FixTianguanMissingAchievements",
+                true,
+                "[BugFix] Award the 4 vanilla Tianguan clear achievements (决战光明顶 / 林平之复仇 / 血战少林 / 越女传奇) whose <nick> tags were omitted in towers.xml.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }
