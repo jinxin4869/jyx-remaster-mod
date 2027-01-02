@@ -207,7 +207,7 @@ namespace JyxRemasterMod.Patches
                 cond2.SetAttribute("value", InternalSkillExpansionLogic.BahuangManualStoryKey);
                 ev.AppendChild(cond2);
 
-                ljgUnit.AppendChild(ev);
+                ljgUnit.PrependChild(ev);
                 return doc.OuterXml;
             }
             catch (Exception ex)

@@ -394,10 +394,10 @@ namespace JyxRemasterMod.Patches
                 XmlElement root = doc.DocumentElement;
                 if (root == null) return xml;
 
-                AddMapEvent(doc, root, "武当派", GuestHeroEventsLogic.YuwenyiEntryStory, "宇文逸・纯阳无极问答", "头像.宇文逸", "mainStory_神秘剑客1", GuestHeroEventsLogic.YuwenyiWinStory);
-                AddMapEvent(doc, root, "武当派", GuestHeroEventsLogic.YuwenyiBossStory, "挑战・宗师宇文逸", "头像.宗师宇文逸", GuestHeroEventsLogic.YuwenyiWinStory, GuestHeroEventsLogic.YuwenyiBossWinStory);
-                AddMapEvent(doc, root, "黑木崖", GuestHeroEventsLogic.KuihuaEntryStory, "葵花参悟・三连战", "头像.东方不败", "mainStory_神秘剑客1", GuestHeroEventsLogic.KuihuaWinStory);
-                AddMapEvent(doc, root, "杭州", GuestHeroEventsLogic.WeimingEntryStory, "异界来客・东方未明", "头像.东方未明", "mainStory_黑暗的阴影1", GuestHeroEventsLogic.WeimingBossWinStory);
+                EnsureSubMapUnit(doc, root, "武当派", "宇文逸", GuestHeroEventsLogic.YuwenyiEntryStory, "宇文逸・纯阳无极问答", "头像.宇文逸", "mainStory_神秘剑客1", GuestHeroEventsLogic.YuwenyiWinStory);
+                EnsureSubMapUnit(doc, root, "武当派", "宗师宇文逸", GuestHeroEventsLogic.YuwenyiBossStory, "挑战・宗师宇文逸", "头像.宗师宇文逸", GuestHeroEventsLogic.YuwenyiWinStory, GuestHeroEventsLogic.YuwenyiBossWinStory);
+                EnsureSubMapUnit(doc, root, "黑木崖下", "葵花参悟", GuestHeroEventsLogic.KuihuaEntryStory, "葵花参悟・三连战", "头像.东方不败", "mainStory_神秘剑客1", GuestHeroEventsLogic.KuihuaWinStory);
+                EnsureSubMapUnit(doc, root, "杭州", "东方未明", GuestHeroEventsLogic.WeimingEntryStory, "异界来客・东方未明", "头像.东方未明", "mainStory_黑暗的阴影1", GuestHeroEventsLogic.WeimingBossWinStory);
 
                 return doc.OuterXml;
             }
@@ -408,17 +408,24 @@ namespace JyxRemasterMod.Patches
             }
         }
 
-        private static void AddMapEvent(XmlDocument doc, XmlElement root, string unitName, string storyKey, string desc, string imageKey, string reqFinish, string reqNotFinish)
+        private static void EnsureSubMapUnit(XmlDocument doc, XmlElement root, string mapName, string unitName, string storyKey, string desc, string imageKey, string reqFinish, string reqNotFinish)
         {
-            XmlNode unit = root.SelectSingleNode("//map[@name='大地图']/mapunit[@name='" + unitName + "']");
-            if (unit == null || unit.SelectSingleNode("event[@value='" + storyKey + "']") != null)
+            XmlNode mapNode = root.SelectSingleNode("//map[@name='" + mapName + "']");
+            if (mapNode == null || mapNode.SelectSingleNode("mapunit[@name='" + unitName + "']") != null)
             {
                 return;
             }
 
+            XmlElement unit = doc.CreateElement("mapunit");
+            unit.SetAttribute("name", unitName);
+            unit.SetAttribute("description", desc);
+            unit.SetAttribute("pic", imageKey ?? string.Empty);
+            unit.SetAttribute("x", "-1");
+            unit.SetAttribute("y", "-1");
+
             XmlElement ev = doc.CreateElement("event");
             ev.SetAttribute("probability", "100");
-            ev.SetAttribute("repeat", "once");
+            ev.SetAttribute("repeat", string.Empty);
             ev.SetAttribute("image", imageKey ?? string.Empty);
             ev.SetAttribute("value", storyKey);
             ev.SetAttribute("description", desc);
@@ -440,6 +447,7 @@ namespace JyxRemasterMod.Patches
             }
 
             unit.AppendChild(ev);
+            mapNode.AppendChild(unit);
         }
 
         private static int EnsureRole(
