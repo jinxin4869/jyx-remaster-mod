@@ -21,13 +21,38 @@ namespace JyxRemasterMod.Patches
         public const string MojunBattleStory = "mod_hidden_mojun_start";
         public const string HeiyanBattleStory = "mod_hidden_heiyan_start";
 
+        public static string GetGlobalRoundClaimKey(BossSkillGroup group, int round)
+        {
+            return HiddenBossSkillLogic.GetRewardClaimKey(group) + "_r" + Math.Max(1, round);
+        }
+
         public static bool HasClaimedGroupThisRound(BossSkillGroup group)
         {
-            if (RuntimeData.Instance == null || RuntimeData.Instance.KeyValues == null)
+            if (RuntimeData.Instance == null)
             {
                 return false;
             }
-            return RuntimeData.Instance.KeyValues.ContainsKey(HiddenBossSkillLogic.GetRewardClaimKey(group));
+            string kvKey = HiddenBossSkillLogic.GetRewardClaimKey(group);
+            if (RuntimeData.Instance.KeyValues != null && RuntimeData.Instance.KeyValues.ContainsKey(kvKey))
+            {
+                return true;
+            }
+            // Strict per-round GlobalData lock (hidden bosses ONLY; never touches vanilla story events)
+            string gKey = GetGlobalRoundClaimKey(group, RuntimeData.Instance.Round);
+            return GlobalData.GetParam(gKey) > 0;
+        }
+
+        private static void MarkGroupClaimedThisRound(BossSkillGroup group)
+        {
+            if (RuntimeData.Instance == null) return;
+            string kvKey = HiddenBossSkillLogic.GetRewardClaimKey(group);
+            if (RuntimeData.Instance.KeyValues != null)
+            {
+                RuntimeData.Instance.KeyValues[kvKey] = "1";
+            }
+            string gKey = GetGlobalRoundClaimKey(group, RuntimeData.Instance.Round);
+            GlobalData.SetParam(gKey, 1);
+            GlobalData.Save();
         }
 
         // 1. Gender / Neutral (阉人) rule on ItemInstance.CanEquip(Role)
@@ -101,6 +126,18 @@ namespace JyxRemasterMod.Patches
             else if (string.Equals(url, "maps", StringComparison.OrdinalIgnoreCase))
             {
                 __result = PatchMapsXml(__result);
+            }
+            else if (string.Equals(url, "internal_skills", StringComparison.OrdinalIgnoreCase))
+            {
+                __result = PatchHeiyanInternalSkillXml(__result);
+            }
+            else if (string.Equals(url, "skills", StringComparison.OrdinalIgnoreCase))
+            {
+                __result = PatchHeiyanSwordSkillXml(__result);
+            }
+            else if (string.Equals(url, "aoyis", StringComparison.OrdinalIgnoreCase))
+            {
+                __result = PatchHeiyanAoyiXml(__result);
             }
         }
 
@@ -213,7 +250,7 @@ namespace JyxRemasterMod.Patches
                     }
 
                     RuntimeData.Instance.addItem(item, 1);
-                    RuntimeData.Instance.KeyValues[HiddenBossSkillLogic.GetRewardClaimKey(group)] = "1";
+                    MarkGroupClaimedThisRound(group);
                     AudioManager.Instance.PlayEffect("音效.升级");
 
                     mapUi.ShowDialog(
@@ -658,6 +695,137 @@ namespace JyxRemasterMod.Patches
             res.SetAttribute("value", value);
             res.SetAttribute("ret", ret);
             story.AppendChild(res);
+        }
+
+        private static string PatchHeiyanInternalSkillXml(string xml)
+        {
+            try
+            {
+                XmlDocument doc = new XmlDocument();
+                doc.LoadXml(xml);
+                XmlElement sk = doc.SelectSingleNode("//internal_skill[@name='黑炎心法']") as XmlElement;
+                if (sk == null) return xml;
+
+                XmlNodeList oldTriggers = sk.SelectNodes("trigger");
+                if (oldTriggers != null)
+                {
+                    for (int i = oldTriggers.Count - 1; i >= 0; i--)
+                    {
+                        sk.RemoveChild(oldTriggers[i]);
+                    }
+                }
+
+                sk.SetAttribute("info", "神秘的黑暗武学。Lv5根骨+15；Lv10装备获【魔神降临】且烈焰黑剑+30%；Lv12集气+0.25；Lv15常驻【魔神降临】；Lv18暴击+10%；Lv20奥义【焚天幽垠】强化。");
+                AppendTrigger(doc, sk, "5", "attribute", "根骨,15");
+                AppendTrigger(doc, sk, "10", "eq_talent", "魔神降临");
+                AppendTrigger(doc, sk, "10", "powerup_skill", "烈焰黑剑,30");
+                AppendTrigger(doc, sk, "12", "sp", "0.25");
+                AppendTrigger(doc, sk, "15", "talent", "魔神降临");
+                AppendTrigger(doc, sk, "18", "critical", "10");
+                AppendTrigger(doc, sk, "20", "powerup_aoyi", "黑炎绝学.焚天幽垠,20,10");
+                return doc.OuterXml;
+            }
+            catch (Exception ex)
+            {
+                if (Plugin.Log != null) Plugin.Log.LogError("[HiddenBoss] Failed to buff 黑炎心法: " + ex.Message);
+                return xml;
+            }
+        }
+
+        private static string PatchHeiyanSwordSkillXml(string xml)
+        {
+            try
+            {
+                XmlDocument doc = new XmlDocument();
+                doc.LoadXml(xml);
+                XmlElement sk = doc.SelectSingleNode("//skill[@name='烈焰黑剑']") as XmlElement;
+                if (sk == null) return xml;
+
+                sk.SetAttribute("buff", "中毒.4#缓速.4#内伤.4#伤害加深.3");
+                sk.SetAttribute("info", "神秘的黑暗剑道绝学。Lv10使剑技巧+20；Lv12暴击+15%；Lv15剑法+20；Lv18奥义【焚天幽垠】强化。");
+
+                EnsureSkillTrigger(doc, sk, "12", "critical", "15");
+                EnsureSkillTrigger(doc, sk, "15", "attribute", "剑法,20");
+                EnsureSkillTrigger(doc, sk, "18", "powerup_aoyi", "黑炎绝学.焚天幽垠,15,5");
+
+                XmlElement uq = sk.SelectSingleNode("unique[@name='烈焰黑剑.幽垠']") as XmlElement;
+                if (uq != null)
+                {
+                    uq.SetAttribute("buff", "内伤.4.3.100#伤害加深.4.3.100#重伤.3.3.100");
+                }
+                return doc.OuterXml;
+            }
+            catch (Exception ex)
+            {
+                if (Plugin.Log != null) Plugin.Log.LogError("[HiddenBoss] Failed to buff 烈焰黑剑: " + ex.Message);
+                return xml;
+            }
+        }
+
+        private static string PatchHeiyanAoyiXml(string xml)
+        {
+            try
+            {
+                XmlDocument doc = new XmlDocument();
+                doc.LoadXml(xml);
+                XmlElement root = doc.DocumentElement;
+                if (root == null || root.SelectSingleNode("aoyi[@name='黑炎绝学.焚天幽垠']") != null)
+                {
+                    return xml;
+                }
+
+                XmlElement a1 = doc.CreateElement("aoyi");
+                a1.SetAttribute("name", "黑炎绝学.焚天幽垠");
+                a1.SetAttribute("start", "烈焰黑剑");
+                a1.SetAttribute("level", "10");
+                a1.SetAttribute("probability", "0.35");
+                a1.SetAttribute("animation", "heixue");
+                a1.SetAttribute("buff", "伤害加深.4.3.100#内伤.5.3.100#重伤.4.3.100#魔神降临.1.2.100");
+                XmlElement c1 = doc.CreateElement("condition");
+                c1.SetAttribute("type", "internal_skill");
+                c1.SetAttribute("value", "黑炎心法");
+                c1.SetAttribute("level", "10");
+                a1.AppendChild(c1);
+                root.AppendChild(a1);
+
+                XmlElement a2 = doc.CreateElement("aoyi");
+                a2.SetAttribute("name", "黑炎绝学.焚天幽垠");
+                a2.SetAttribute("start", "烈焰黑剑");
+                a2.SetAttribute("level", "10");
+                a2.SetAttribute("probability", "0.25");
+                a2.SetAttribute("animation", "heixue");
+                a2.SetAttribute("buff", "伤害加深.4.3.100#内伤.5.3.100#重伤.4.3.100#魔神降临.1.2.100");
+                XmlElement c2 = doc.CreateElement("condition");
+                c2.SetAttribute("type", "talent");
+                c2.SetAttribute("value", "魔神降临");
+                a2.AppendChild(c2);
+                root.AppendChild(a2);
+
+                return doc.OuterXml;
+            }
+            catch (Exception ex)
+            {
+                if (Plugin.Log != null) Plugin.Log.LogError("[HiddenBoss] Failed to inject 黑炎绝学.焚天幽垠: " + ex.Message);
+                return xml;
+            }
+        }
+
+        private static void AppendTrigger(XmlDocument doc, XmlElement parent, string lv, string name, string argvs)
+        {
+            XmlElement t = doc.CreateElement("trigger");
+            t.SetAttribute("lv", lv);
+            t.SetAttribute("name", name);
+            t.SetAttribute("argvs", argvs);
+            parent.AppendChild(t);
+        }
+
+        private static void EnsureSkillTrigger(XmlDocument doc, XmlElement parent, string lv, string name, string argvs)
+        {
+            if (parent.SelectSingleNode("trigger[@lv='" + lv + "' and @name='" + name + "']") != null)
+            {
+                return;
+            }
+            AppendTrigger(doc, parent, lv, name, argvs);
         }
     }
 }
