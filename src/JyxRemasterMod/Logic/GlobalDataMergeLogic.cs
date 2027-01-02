@@ -61,7 +61,7 @@ namespace JyxRemasterMod.Logic
                 foreach (KeyValuePair<string, int> kv in backupSkillMaxLevels)
                 {
                     if (string.IsNullOrEmpty(kv.Key) || kv.Value <= 0) continue;
-                    int incoming = Math.Min(20, kv.Value);
+                    int incoming = Math.Min(40, kv.Value);
                     int current;
                     if (!targetSkillMaxLevels.TryGetValue(kv.Key, out current) || incoming > current)
                     {

@@ -98,6 +98,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableBahuangManualEvent { get; }
         public ConfigEntry<bool> EnableZhenlongHighInternalCanzhang { get; }
         public ConfigEntry<bool> EnableGuestHeroAndBreakthroughEvents { get; }
+        public ConfigEntry<bool> EnableLevelBreakthrough { get; }
 
         public string ModRootPath { get; }
 
@@ -598,6 +599,12 @@ namespace JyxRemasterMod.Core
                 "EnableGuestHeroAndBreakthroughEvents",
                 true,
                 "[Content] Add 宇文逸 (纯阳无极问答/武当大比/招募/宗师战), 黑木崖 葵花参悟 3-battle gauntlet, and 东方未明 (杭州 正/邪/宗师战) events.");
+
+            EnableLevelBreakthrough = config.Bind(
+                "Progression",
+                "EnableLevelBreakthrough",
+                true,
+                "[Progression] Enable NG+ Level Breakthrough (R11+: Lv30, R21+: Lv35, R31+: Lv40) after clearing 1 hidden boss, synced for both player and enemies with Lv25/Lv30 damage milestones.");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }

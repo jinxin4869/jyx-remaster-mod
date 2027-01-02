@@ -63,6 +63,7 @@ namespace JyxRemasterMod.Tests
             Run("AchievementHintLogic filters unlocked/missing entries and provides route hints", TestAchievementHintLogic);
             Run("InternalSkillExpansionLogic gates Zhenlong hard 8..10 internal Canzhang drops at R11+ and excludes hidden bosses", TestInternalSkillExpansionLogic);
             Run("GuestHeroEventsLogic validates portrait mappings and Wudang Taiji quiz answers", TestGuestHeroEventsLogic);
+            Run("LevelBreakthroughLogic scales caps R11=30, R21=35, R31=40 and Lv25/Lv30 damage bonuses", TestLevelBreakthroughLogic);
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -739,7 +740,7 @@ namespace JyxRemasterMod.Tests
             Assert(nicks.Count == 3 && nicks.Contains("独孤求败") && nicks.Contains("无量逍遥"), "Nicks must union without duplicates");
             Assert(skills["九阴神功"] == 20, "Higher backup skill max must upgrade live skill max");
             Assert(skills["野球拳"] == 20, "Lower backup skill max must never downgrade live skill max");
-            Assert(skills["龙象般若功"] == 20, "Incoming skill max must clamp at 20");
+            Assert(skills["龙象般若功"] == 25, "Incoming skill max within breakthrough cap 40 must be preserved");
             Assert(kvs["max_round"] == "12", "Higher monotonic counter max_round must upgrade");
             Assert(kvs["end_count"] == "5", "Lower monotonic counter end_count must never downgrade");
             Assert(kvs["custom_flag"] == "live", "Existing non-counter key must not be overwritten");
@@ -897,6 +898,20 @@ namespace JyxRemasterMod.Tests
             Assert(GuestHeroEventsLogic.IsCorrectWudangQuizAnswer(1, 0), "Q1 correct answer is 0");
             Assert(GuestHeroEventsLogic.IsCorrectWudangQuizAnswer(2, 2), "Q2 correct answer is 2");
             Assert(!GuestHeroEventsLogic.IsCorrectWudangQuizAnswer(0, 0), "Q0 wrong answer must return false");
+        }
+
+        private static void TestLevelBreakthroughLogic()
+        {
+            Assert(LevelBreakthroughLogic.ComputeMaxSkillCap(10, true, true) == 20, "R10 stays at Lv20");
+            Assert(LevelBreakthroughLogic.ComputeMaxSkillCap(15, false, true) == 20, "R15 without boss clear stays at Lv20");
+            Assert(LevelBreakthroughLogic.ComputeMaxSkillCap(11, true, true) == 30, "R11 with boss clear unlocks Lv30");
+            Assert(LevelBreakthroughLogic.ComputeMaxSkillCap(21, true, true) == 35, "R21 with boss clear unlocks Lv35");
+            Assert(LevelBreakthroughLogic.ComputeMaxSkillCap(31, true, true) == 40, "R31 with boss clear unlocks Lv40");
+            Assert(LevelBreakthroughLogic.ComputeMaxSkillCap(35, true, false) == 20, "Disabled breakthrough stays at Lv20");
+            Assert(Math.Abs(LevelBreakthroughLogic.GetMilestoneDamageMultiplier(20, 20) - 1.0f) < 0.001f, "Lv20 = 1.0x");
+            Assert(Math.Abs(LevelBreakthroughLogic.GetMilestoneDamageMultiplier(25, 10) - 1.10f) < 0.001f, "Lv25 = 1.10x");
+            Assert(Math.Abs(LevelBreakthroughLogic.GetMilestoneDamageMultiplier(10, 30) - 1.20f) < 0.001f, "Lv30 = 1.20x");
+            Assert(LevelBreakthroughLogic.GetLv30MasteryTitle("纯阳无极功") == "纯阳太极", "纯阳无极功 Lv30 title mismatch");
         }
 
         private static void TestAchievementHintLogic()

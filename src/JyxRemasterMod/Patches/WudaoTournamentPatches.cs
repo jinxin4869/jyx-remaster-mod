@@ -491,7 +491,7 @@ namespace JyxRemasterMod.Patches
                 foreach (SkillInstance sk in role.Skills)
                 {
                     if (sk == null) continue;
-                    int cap = Math.Min(20, GlobalData.GetSkillMaxLevel(sk.Name));
+                    int cap = Math.Min(LevelBreakthroughPatches.GetCurrentCap(), GlobalData.GetSkillMaxLevel(sk.Name));
                     if (sk.level < cap)
                     {
                         sk.level = cap;
@@ -503,7 +503,7 @@ namespace JyxRemasterMod.Patches
                 foreach (InternalSkillInstance isk in role.InternalSkills)
                 {
                     if (isk == null) continue;
-                    int cap = Math.Min(20, GlobalData.GetSkillMaxLevel(isk.Name));
+                    int cap = Math.Min(LevelBreakthroughPatches.GetCurrentCap(), GlobalData.GetSkillMaxLevel(isk.Name));
                     if (isk.level < cap)
                     {
                         isk.level = cap;
