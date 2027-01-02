@@ -614,7 +614,7 @@ namespace JyxRemasterMod.Patches
                     XmlElement unit = doc.CreateElement("mapunit");
                     unit.SetAttribute("name", "黑炎密坛");
                     unit.SetAttribute("description", "二周目以后方才显现的幽暗石坛，隐隐翻涌着漆黑烈焰（隐藏强敌・黑炎绝学）");
-                    unit.SetAttribute("pic", string.Empty);
+                    unit.SetAttribute("pic", "头像.杀手黑");
                     unit.SetAttribute("x", "-1");
                     unit.SetAttribute("y", "-1");
 
@@ -623,7 +623,7 @@ namespace JyxRemasterMod.Patches
                     ev.SetAttribute("value", HeiyanBattleStory);
                     ev.SetAttribute("probability", "100");
                     ev.SetAttribute("repeat", string.Empty);
-                    ev.SetAttribute("image", string.Empty);
+                    ev.SetAttribute("image", "头像.杀手黑");
                     ev.SetAttribute("description", string.Empty);
 
                     XmlElement cond = doc.CreateElement("condition");
