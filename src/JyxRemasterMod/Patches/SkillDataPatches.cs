@@ -248,6 +248,13 @@ namespace JyxRemasterMod.Patches
                     patchedStories++;
                 }
 
+                // Vanilla typo fix: 门派大轮寺_达尔巴胜 swapped ITEM/MAXLEVEL counts (gave 秘籍#2 & 上限#1
+                // while 桑结 and 灵智上人 both give 秘籍#1 & 上限#2).
+                if (FixDalunsiDaerbaReward(doc))
+                {
+                    patchedStories++;
+                }
+
                 if (patchedStories > 0)
                 {
                     if (Plugin.OverrideConfig.VerboseLogging.Value)
@@ -265,6 +272,27 @@ namespace JyxRemasterMod.Patches
             }
 
             return xml;
+        }
+
+        private static bool FixDalunsiDaerbaReward(XmlDocument doc)
+        {
+            XmlElement story = doc.SelectSingleNode("//story[@name='门派大轮寺_达尔巴胜']") as XmlElement;
+            if (story == null) return false;
+
+            bool changed = false;
+            XmlElement itemAct = story.SelectSingleNode("action[@type='ITEM' and @value='无上大力杵秘籍#2']") as XmlElement;
+            if (itemAct != null)
+            {
+                itemAct.SetAttribute("value", "无上大力杵秘籍#1");
+                changed = true;
+            }
+            XmlElement maxAct = story.SelectSingleNode("action[@type='MAXLEVEL' and @value='无上大力杵#1']") as XmlElement;
+            if (maxAct != null)
+            {
+                maxAct.SetAttribute("value", "无上大力杵#2");
+                changed = true;
+            }
+            return changed;
         }
 
         private static bool AppendStoryActions(XmlDocument doc, string storyName, string[] actionTypes, string[] actionValues)
