@@ -204,6 +204,26 @@ namespace JyxRemasterMod.Patches
             ApplyStyledButtonSkin(panel.transform.FindChild("ConfirmButton2"), "ui_button_secondary", true);
         }
 
+        private static readonly string[] RoleTabButtonNames =
+        {
+            "ShuxingButton",
+            "ZhuangbeiButton",
+            "JinengButton",
+            "TianfuButton",
+            "LiezhuanButton"
+        };
+
+        private static readonly string[] RoleTabLabels =
+        {
+            "属性",
+            "装备",
+            "技能",
+            "天赋",
+            "列传"
+        };
+
+        private const string RoleTabLabelName = "JyxMod_TabLabel";
+
         [HarmonyPostfix]
         [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.Refresh))]
         private static void RolePanelSkinPostfix(RolePanelUI __instance)
@@ -224,15 +244,19 @@ namespace JyxRemasterMod.Patches
             Transform buttons = __instance.transform.FindChild("Buttons");
             if (buttons != null)
             {
+                Font tabFont = FindRolePanelFont(__instance);
                 for (int i = 0; i < buttons.childCount; i++)
                 {
                     Transform child = buttons.GetChild(i);
                     Image tabImg = child.GetComponent<Image>();
-                    if (tabImg != null)
+                    if (tabImg != null && UiSkinService.TryApplySkin(tabImg, "role_tab_plaque", true, true))
                     {
-                        UiSkinService.TryApplySkin(tabImg, "role_tab_plaque", true, true);
+                        string label = ResolveRoleTabLabel(child.name, i);
+                        EnsureRoleTabLabel(child, label, tabFont);
                     }
                 }
+
+                SyncRoleTabHighlight(__instance);
             }
 
             if (__instance.WuqiButtonObj != null)
@@ -250,6 +274,194 @@ namespace JyxRemasterMod.Patches
             if (__instance.JingshuButtonObj != null)
             {
                 UiSkinService.TryApplySkin(__instance.JingshuButtonObj.GetComponent<Image>(), "equip_slot_jingshu", true, true);
+            }
+        }
+
+        [HarmonyPostfix] [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.SetFocusShuxing))]
+        private static void RoleFocusShuxingHighlightPostfix(RolePanelUI __instance) => SyncRoleTabHighlight(__instance, 0);
+
+        [HarmonyPostfix] [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.SetFocusZhuangbei))]
+        private static void RoleFocusZhuangbeiHighlightPostfix(RolePanelUI __instance) => SyncRoleTabHighlight(__instance, 1);
+
+        [HarmonyPostfix] [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.SetFocusJineng))]
+        private static void RoleFocusJinengHighlightPostfix(RolePanelUI __instance) => SyncRoleTabHighlight(__instance, 2);
+
+        [HarmonyPostfix] [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.SetFocusTianfu))]
+        private static void RoleFocusTianfuHighlightPostfix(RolePanelUI __instance) => SyncRoleTabHighlight(__instance, 3);
+
+        [HarmonyPostfix] [HarmonyPatch(typeof(RolePanelUI), nameof(RolePanelUI.SetFocusLiezhuan))]
+        private static void RoleFocusLiezhuanHighlightPostfix(RolePanelUI __instance) => SyncRoleTabHighlight(__instance, 4);
+
+        private static string ResolveRoleTabLabel(string childName, int index)
+        {
+            for (int i = 0; i < RoleTabButtonNames.Length; i++)
+            {
+                if (string.Equals(childName, RoleTabButtonNames[i], System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return RoleTabLabels[i];
+                }
+            }
+            return (index >= 0 && index < RoleTabLabels.Length) ? RoleTabLabels[index] : string.Empty;
+        }
+
+        private static Font FindRolePanelFont(RolePanelUI panel)
+        {
+            if (panel != null)
+            {
+                Transform nameTf = panel.transform.FindChild("NameText");
+                if (nameTf != null)
+                {
+                    Text nt = nameTf.GetComponent<Text>();
+                    if (nt != null && nt.font != null) return nt.font;
+                }
+                Text any = panel.GetComponentInChildren<Text>();
+                if (any != null && any.font != null) return any.font;
+            }
+            return Resources.GetBuiltinResource<Font>("Arial.ttf");
+        }
+
+        private static void EnsureRoleTabLabel(Transform tabBtn, string label, Font font)
+        {
+            if (tabBtn == null || string.IsNullOrEmpty(label))
+            {
+                return;
+            }
+
+            Transform existing = tabBtn.FindChild(RoleTabLabelName);
+            Text txt;
+            if (existing == null)
+            {
+                GameObject lblObj = new GameObject(RoleTabLabelName, typeof(RectTransform), typeof(Text));
+                lblObj.layer = tabBtn.gameObject.layer;
+                lblObj.transform.SetParent(tabBtn, false);
+
+                RectTransform rt = lblObj.GetComponent<RectTransform>();
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = new Vector2(12f, 12f);
+                rt.offsetMax = new Vector2(-12f, -12f);
+
+                txt = lblObj.GetComponent<Text>();
+                txt.fontSize = 30;
+                txt.fontStyle = FontStyle.Bold;
+                txt.alignment = TextAnchor.MiddleCenter;
+
+                Outline outline = lblObj.AddComponent<Outline>();
+                outline.effectColor = new Color(0.08f, 0.04f, 0.02f, 0.92f);
+                outline.effectDistance = new Vector2(1.2f, -1.2f);
+
+                Shadow shadow = lblObj.AddComponent<Shadow>();
+                shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                shadow.effectDistance = new Vector2(1.8f, -1.8f);
+            }
+            else
+            {
+                txt = existing.GetComponent<Text>();
+            }
+
+            if (txt != null)
+            {
+                if (font != null) txt.font = font;
+                txt.text = label;
+            }
+        }
+
+        private static void SyncRoleTabHighlight(RolePanelUI panel, int activeIndex = -1)
+        {
+            if (!Plugin.OverrideConfig.EnableCustomUiSkins.Value || panel == null)
+            {
+                return;
+            }
+
+            if (activeIndex < 0)
+            {
+                if (panel.ShuxingPanel != null && panel.ShuxingPanel.activeSelf) activeIndex = 0;
+                else if (panel.ZhuangbeiPanel != null && panel.ZhuangbeiPanel.activeSelf) activeIndex = 1;
+                else if (panel.JinengPanel != null && panel.JinengPanel.activeSelf) activeIndex = 2;
+                else if (panel.TianfuPanel != null && panel.TianfuPanel.activeSelf) activeIndex = 3;
+                else if (panel.LiezhuanPanel != null && panel.LiezhuanPanel.activeSelf) activeIndex = 4;
+                else activeIndex = 0;
+            }
+
+            Transform buttons = panel.transform.FindChild("Buttons");
+            if (buttons == null)
+            {
+                return;
+            }
+
+            Color activeTextColor = new Color(1.00f, 0.88f, 0.48f, 1f);
+            Color inactiveTextColor = new Color(0.84f, 0.76f, 0.63f, 0.92f);
+            Color inactiveFrameTint = new Color(0.76f, 0.72f, 0.68f, 1f);
+
+            for (int i = 0; i < RoleTabButtonNames.Length; i++)
+            {
+                Transform btnTf = buttons.FindChild(RoleTabButtonNames[i]);
+                if (btnTf == null) continue;
+
+                bool isActive = (i == activeIndex);
+                Image img = btnTf.GetComponent<Image>();
+                if (img != null)
+                {
+                    img.color = isActive ? Color.white : inactiveFrameTint;
+                }
+
+                Transform lblTf = btnTf.FindChild(RoleTabLabelName);
+                Text txt = lblTf != null ? lblTf.GetComponent<Text>() : null;
+                if (txt != null)
+                {
+                    txt.color = isActive ? activeTextColor : inactiveTextColor;
+                }
+            }
+        }
+
+        // 0b. 属性点分配弹窗 (RolePanel/LeftPointPanel root Image + ButtonCancel + Xuan-paper _suggest)
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(LeftPointPanelUI), nameof(LeftPointPanelUI.Show))]
+        private static void LeftPointPanelSkinPostfix(LeftPointPanelUI __instance)
+        {
+            if (!Plugin.OverrideConfig.EnableCustomUiSkins.Value || __instance == null)
+            {
+                return;
+            }
+
+            bool applied = UiSkinService.TryApplySkinWithFallback(
+                __instance.GetComponent<Image>(),
+                "panel_left_point",
+                "panel_item_menu",
+                false,
+                true);
+
+            if (applied)
+            {
+                Transform suggestTf = __instance.transform.FindChild("_suggest");
+                if (suggestTf != null)
+                {
+                    Text st = suggestTf.GetComponent<Text>();
+                    if (st != null)
+                    {
+                        st.color = ModTheme.InkTextPrimary;
+                        st.fontStyle = FontStyle.Bold;
+                        Outline[] outlines = suggestTf.GetComponents<Outline>();
+                        for (int i = 0; i < outlines.Length; i++) outlines[i].enabled = false;
+                        Shadow[] shadows = suggestTf.GetComponents<Shadow>();
+                        for (int i = 0; i < shadows.Length; i++) shadows[i].enabled = false;
+                    }
+                }
+            }
+
+            Transform cancelTf = __instance.transform.FindChild("ButtonCancel");
+            if (cancelTf != null)
+            {
+                Image cImg = cancelTf.GetComponent<Image>();
+                if (UiSkinService.TryApplySkin(cImg, "ui_close_btn", true, true))
+                {
+                    RectTransform crt = cancelTf as RectTransform;
+                    if (crt != null)
+                    {
+                        crt.anchoredPosition = new Vector2(428f, 70f);
+                        crt.sizeDelta = new Vector2(60f, 60f);
+                    }
+                }
             }
         }
 

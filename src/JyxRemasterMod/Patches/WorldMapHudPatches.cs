@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using HarmonyLib;
 using JyGame;
 using JyxRemasterMod.Logic;
@@ -10,100 +11,63 @@ using UnityEngine.UI;
 namespace JyxRemasterMod.Patches
 {
     /// <summary>
-    /// Implements World Map HUD "江湖备忘" (Plan 1 Minimal visual x Plan 3 structured badges &amp; next-step info)
-    /// plus unified Esc closing for ShopUI (stores &amp; Squirrel Inn chest).
-    /// - Single compact cinnabar seal button at top-left below the portrait ring (collapsed by default).
-    /// - Opens a slim single-sheet Xuan-paper drawer displaying:
-    ///   1. Major storyline &amp; Wudao Tournament progress (鹿鼎记, 碧血剑・铁剑门, 离线武道大会).
-    ///   2. Current-round Hidden Boss claim status (墨家・魔君残影 &amp; 黑炎・黑木崖密洞).
-    /// - Auto-hides during dialogues/cutscenes/selections via MapUI.SetMapUIElementVisiable.
+    /// Integrates "江湖备忘" cleanly as the 4th tab inside AchievementPanelUI
+    /// (江湖历练 / 我的成就 / 武学精通 / 江湖备忘) so nothing floats over the map or close buttons,
+    /// fixes AchievementPanel completion-rate contrast on Xuan paper,
+    /// and provides unified Esc closing for ShopUI (stores &amp; Squirrel Inn chest).
     /// </summary>
     [HarmonyPatch]
     internal static class WorldMapHudPatches
     {
-        private const string MemoRootName = "JyxMod_WorldMapMemoRoot";
-        private const string MemoButtonName = "JyxMod_MemoToggleBtn";
-        private const string MemoDrawerName = "JyxMod_MemoDrawer";
-        private const string MemoBodyName = "JyxMod_MemoRows";
+        private const string MemoTabButtonName = "JyxMod_ButtonJianghubeiwang";
+        private const string MemoTabPanelName = "JyxMod_TabJianghuBeiwang";
+        private const string MemoBodyName = "JyxMod_MemoTwoColumnBody";
 
-        private static bool _isDrawerExpanded;
+        private static readonly MethodInfo AchievementHideAllMethod =
+            AccessTools.Method(typeof(AchievementPanelUI), "HideAll");
 
+        // 1. Add 4th tab "江湖备忘" inside AchievementPanelUI + evenly align all 4 tabs
         [HarmonyPostfix]
-        [HarmonyPatch(typeof(MapUI), "SetMapUIElementVisiable", new[] { typeof(bool) })]
-        private static void MapUiSetVisiblePostfix(MapUI __instance, bool isVisiable)
+        [HarmonyPatch(typeof(AchievementPanelUI), nameof(AchievementPanelUI.Show))]
+        private static void AchievementPanelShowMemoTabPostfix(AchievementPanelUI __instance)
         {
-            if (__instance == null || !Plugin.OverrideConfig.EnableWorldMapMemoHud.Value)
+            if (__instance == null)
             {
                 return;
             }
 
-            HideVanillaCameraButton(__instance);
+            FixCompletionRateContrast(__instance);
 
-            Transform root = EnsureMemoHud(__instance);
-            if (root == null) return;
-
-            root.gameObject.SetActive(isVisiable);
-            if (isVisiable)
+            if (!Plugin.OverrideConfig.EnableWorldMapMemoHud.Value)
             {
-                RefreshMemoHud(__instance, root);
+                return;
+            }
+
+            EnsureMemoTab(__instance);
+            RefreshMemoTabButtonLabel(__instance);
+
+            Transform memoPanel = __instance.transform.FindChild(MemoTabPanelName);
+            if (memoPanel != null)
+            {
+                memoPanel.gameObject.SetActive(false);
             }
         }
 
+        // Automatically hide our 4th tab whenever the user switches to any of the 3 vanilla tabs
         [HarmonyPostfix]
-        [HarmonyPatch(typeof(MapUI), nameof(MapUI.LoadMap), new[] { typeof(string) })]
-        private static void MapUiLoadMapPostfix(MapUI __instance)
+        [HarmonyPatch(typeof(AchievementPanelUI), "HideAll")]
+        private static void AchievementPanelHideAllPostfix(AchievementPanelUI __instance)
         {
-            if (__instance == null || !Plugin.OverrideConfig.EnableWorldMapMemoHud.Value)
+            if (__instance == null)
             {
                 return;
             }
 
-            HideVanillaCameraButton(__instance);
-
-            Transform root = EnsureMemoHud(__instance);
-            if (root != null && root.gameObject.activeSelf)
+            Transform memoPanel = __instance.transform.FindChild(MemoTabPanelName);
+            if (memoPanel != null)
             {
-                RefreshMemoHud(__instance, root);
+                memoPanel.gameObject.SetActive(false);
             }
-        }
-
-        private static void HideVanillaCameraButton(MapUI mapUi)
-        {
-            Transform host = FindMemoHostCanvas(mapUi);
-            if (host == null) return;
-
-            Transform[] all = host.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < all.Length; i++)
-            {
-                Transform tr = all[i];
-                if (tr != null && string.Equals(tr.name, "CameraButton", StringComparison.Ordinal))
-                {
-                    if (tr.gameObject.activeSelf)
-                    {
-                        tr.gameObject.SetActive(false);
-                    }
-                }
-            }
-        }
-
-        // Esc closes the World Map Memo drawer smoothly when open
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(MapUI), "Update")]
-        private static void MapUiEscCloseMemoPrefix(MapUI __instance)
-        {
-            if (__instance == null
-                || !Plugin.OverrideConfig.EnableWorldMapMemoHud.Value
-                || !_isDrawerExpanded
-                || !Input.GetKeyDown(KeyCode.Escape))
-            {
-                return;
-            }
-
-            Transform root = FindMemoRoot(__instance);
-            if (root == null || !root.gameObject.activeSelf) return;
-
-            _isDrawerExpanded = false;
-            RefreshMemoHud(__instance, root);
         }
 
         // Unified Esc closing for ShopUI (MessageBox -> ItemDetail -> Exit Shop back to map)
@@ -136,240 +100,294 @@ namespace JyxRemasterMod.Patches
             }
         }
 
-        private static Transform FindMemoHostCanvas(MapUI mapUi)
+        private static void FixCompletionRateContrast(AchievementPanelUI panel)
         {
-            if (mapUi == null) return null;
-            if (mapUi.RoleStatePanelObj != null && mapUi.RoleStatePanelObj.transform.parent != null)
+            if (panel == null || panel.ChengjiuWanchengTextObj == null)
             {
-                return mapUi.RoleStatePanelObj.transform.parent;
+                return;
             }
-            if (mapUi.ButtonPanel != null && mapUi.ButtonPanel.transform.parent != null)
+
+            Text txt = panel.ChengjiuWanchengTextObj.GetComponent<Text>();
+            if (txt != null)
             {
-                return mapUi.ButtonPanel.transform.parent;
+                txt.color = ModTheme.CinnabarHeading;
+                txt.fontStyle = FontStyle.Bold;
             }
-            return mapUi.transform;
         }
 
-        private static Transform FindMemoRoot(MapUI mapUi)
+        private static void EnsureMemoTab(AchievementPanelUI panel)
         {
-            Transform host = FindMemoHostCanvas(mapUi);
-            return host != null ? host.FindChild(MemoRootName) : null;
-        }
-
-        private static Transform EnsureMemoHud(MapUI mapUi)
-        {
-            Transform host = FindMemoHostCanvas(mapUi);
-            if (host == null) return null;
-
-            Transform existing = host.FindChild(MemoRootName);
-            if (existing != null)
+            Transform buttonsTf = panel.transform.FindChild("Buttons");
+            if (buttonsTf == null)
             {
-                return existing;
+                return;
             }
 
-            int layer = host.gameObject.layer;
-            Font uiFont = FindMapFont(mapUi);
+            // Re-space the 3 vanilla tabs cleanly to make room for the 4th tab before ButtonClose (x = 489)
+            SetTabButtonRect(buttonsTf.FindChild("ButtonJianghulilian"), -345f, 227f, 176f, 50f);
+            SetTabButtonRect(buttonsTf.FindChild("ButtonWodechengjiu"), -135f, 227f, 176f, 50f);
+            SetTabButtonRect(buttonsTf.FindChild("ButtonWuxuejingtong"), 75f, 227f, 176f, 50f);
 
-            GameObject rootObj = new GameObject(MemoRootName, typeof(RectTransform));
-            rootObj.layer = layer;
-            rootObj.transform.SetParent(host, false);
+            int layer = panel.gameObject.layer;
+            Font uiFont = FindPanelFont(panel);
 
-            // Place neatly in the top-right corner where the hidden CameraButton originally sat
-            RectTransform rootRt = rootObj.GetComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(1f, 1f);
-            rootRt.anchorMax = new Vector2(1f, 1f);
-            rootRt.pivot = new Vector2(1f, 1f);
-            rootRt.anchoredPosition = new Vector2(-18f, -54f);
-            rootRt.sizeDelta = new Vector2(360f, 420f);
-
-            // 1. World A Rosewood Octagonal Plaque Toggle Button (zero overlap with hero portrait!)
-            GameObject btnObj = new GameObject(MemoButtonName, typeof(RectTransform), typeof(Image), typeof(Button));
-            btnObj.layer = layer;
-            btnObj.transform.SetParent(rootObj.transform, false);
-
-            RectTransform btnRt = btnObj.GetComponent<RectTransform>();
-            btnRt.anchorMin = new Vector2(1f, 1f);
-            btnRt.anchorMax = new Vector2(1f, 1f);
-            btnRt.pivot = new Vector2(1f, 1f);
-            btnRt.anchoredPosition = Vector2.zero;
-            btnRt.sizeDelta = new Vector2(178f, 40f);
-
-            Image btnImg = btnObj.GetComponent<Image>();
-            if (!UiSkinService.TryApplySkin(btnImg, "role_tab_plaque", false, true))
+            // Create 4th tab button if absent
+            Transform memoBtnTf = buttonsTf.FindChild(MemoTabButtonName);
+            if (memoBtnTf == null)
             {
-                btnImg.sprite = ModTheme.GetSolidSprite();
-                btnImg.color = new Color(0.10f, 0.08f, 0.065f, 0.88f);
-                Outline btnBorder = btnObj.AddComponent<Outline>();
-                btnBorder.effectColor = ModTheme.GoldInner;
-                btnBorder.effectDistance = new Vector2(1.5f, -1.5f);
+                GameObject btnObj = new GameObject(MemoTabButtonName, typeof(RectTransform), typeof(Image), typeof(Button));
+                btnObj.layer = layer;
+                btnObj.transform.SetParent(buttonsTf, false);
+
+                RectTransform brt = btnObj.GetComponent<RectTransform>();
+                brt.anchorMin = new Vector2(0.5f, 0.5f);
+                brt.anchorMax = new Vector2(0.5f, 0.5f);
+                brt.pivot = new Vector2(0.5f, 0.5f);
+                brt.anchoredPosition = new Vector2(285f, 227f);
+                brt.sizeDelta = new Vector2(176f, 50f);
+
+                Image btnImg = btnObj.GetComponent<Image>();
+                if (!UiSkinService.TryApplySkin(btnImg, "ui_button_secondary", false, true))
+                {
+                    btnImg.sprite = ModTheme.GetSolidSprite();
+                    btnImg.color = new Color(0.16f, 0.11f, 0.08f, 0.96f);
+                    Outline border = btnObj.AddComponent<Outline>();
+                    border.effectColor = ModTheme.GoldInner;
+                    border.effectDistance = new Vector2(1.5f, -1.5f);
+                }
+
+                GameObject lblObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
+                lblObj.layer = layer;
+                lblObj.transform.SetParent(btnObj.transform, false);
+                RectTransform lrt = lblObj.GetComponent<RectTransform>();
+                lrt.anchorMin = Vector2.zero;
+                lrt.anchorMax = Vector2.one;
+                lrt.offsetMin = new Vector2(6f, 0f);
+                lrt.offsetMax = new Vector2(-6f, 0f);
+
+                Text lblTxt = lblObj.GetComponent<Text>();
+                if (uiFont != null) lblTxt.font = uiFont;
+                lblTxt.text = "江湖备忘";
+                lblTxt.fontSize = 22;
+                lblTxt.fontStyle = FontStyle.Bold;
+                lblTxt.alignment = TextAnchor.MiddleCenter;
+                // Warm antique gold matching the calligraphy tone of the 3 vanilla tabs
+                lblTxt.color = new Color(0.95f, 0.77f, 0.44f, 1f);
+
+                Outline lblOutline = lblObj.AddComponent<Outline>();
+                lblOutline.effectColor = new Color(0.10f, 0.05f, 0.02f, 0.95f);
+                lblOutline.effectDistance = new Vector2(1.2f, -1.2f);
+
+                Shadow lblShadow = lblObj.AddComponent<Shadow>();
+                lblShadow.effectColor = new Color(0f, 0f, 0f, 0.75f);
+                lblShadow.effectDistance = new Vector2(1.5f, -1.5f);
+
+                Button btn = btnObj.GetComponent<Button>();
+                btn.targetGraphic = btnImg;
+                AchievementPanelUI capturedPanel = panel;
+                btn.onClick.AddListener(delegate
+                {
+                    OnMemoTabClicked(capturedPanel);
+                });
+            }
+            else
+            {
+                SetTabButtonRect(memoBtnTf, 285f, 227f, 176f, 50f);
+                Image btnImg = memoBtnTf.GetComponent<Image>();
+                if (btnImg != null)
+                {
+                    UiSkinService.TryApplySkin(btnImg, "ui_button_secondary", false, true);
+                }
             }
 
-            GameObject btnLblObj = new GameObject("Label", typeof(RectTransform), typeof(Text));
-            btnLblObj.layer = layer;
-            btnLblObj.transform.SetParent(btnObj.transform, false);
-            RectTransform lblRt = btnLblObj.GetComponent<RectTransform>();
-            lblRt.anchorMin = Vector2.zero;
-            lblRt.anchorMax = Vector2.one;
-            lblRt.offsetMin = new Vector2(8f, 0f);
-            lblRt.offsetMax = new Vector2(-8f, 0f);
-
-            Text btnTxt = btnLblObj.GetComponent<Text>();
-            if (uiFont != null) btnTxt.font = uiFont;
-            btnTxt.fontSize = 15;
-            btnTxt.fontStyle = FontStyle.Bold;
-            btnTxt.alignment = TextAnchor.MiddleCenter;
-            btnTxt.color = new Color(0.97f, 0.92f, 0.80f, 1f);
-            Shadow lblShadow = btnLblObj.AddComponent<Shadow>();
-            lblShadow.effectColor = new Color(0f, 0f, 0f, 0.72f);
-            lblShadow.effectDistance = new Vector2(1f, -1f);
-
-            Button toggleBtn = btnObj.GetComponent<Button>();
-            toggleBtn.targetGraphic = btnImg;
-            toggleBtn.onClick.AddListener(delegate
+            // Create 4th tab content container if absent
+            Transform memoPanelTf = panel.transform.FindChild(MemoTabPanelName);
+            if (memoPanelTf == null)
             {
-                _isDrawerExpanded = !_isDrawerExpanded;
-                AudioManager.Instance.PlayEffect("音效.装备");
-                RefreshMemoHud(mapUi, rootObj.transform);
-            });
+                GameObject tabObj = new GameObject(MemoTabPanelName, typeof(RectTransform));
+                tabObj.layer = layer;
+                tabObj.transform.SetParent(panel.transform, false);
 
-            // 2. Slim Single-Sheet Xuan-Paper Drawer anchored top-right (unfurls cleanly downward-left)
-            GameObject drawer = new GameObject(MemoDrawerName, typeof(RectTransform), typeof(Image));
-            drawer.layer = layer;
-            drawer.transform.SetParent(rootObj.transform, false);
+                // Place cleanly below the top divider (y = +166.9) with generous 920x380 Xuan-paper canvas
+                RectTransform trt = tabObj.GetComponent<RectTransform>();
+                trt.anchorMin = new Vector2(0.5f, 0.5f);
+                trt.anchorMax = new Vector2(0.5f, 0.5f);
+                trt.pivot = new Vector2(0.5f, 0.5f);
+                trt.anchoredPosition = new Vector2(-10f, -45f);
+                trt.sizeDelta = new Vector2(920f, 380f);
 
-            RectTransform drRt = drawer.GetComponent<RectTransform>();
-            drRt.anchorMin = new Vector2(1f, 1f);
-            drRt.anchorMax = new Vector2(1f, 1f);
-            drRt.pivot = new Vector2(1f, 1f);
-            drRt.anchoredPosition = new Vector2(0f, -46f);
-            drRt.sizeDelta = new Vector2(360f, 362f);
+                GameObject bodyObj = new GameObject(MemoBodyName, typeof(RectTransform));
+                bodyObj.layer = layer;
+                bodyObj.transform.SetParent(tabObj.transform, false);
+                RectTransform bodyRt = bodyObj.GetComponent<RectTransform>();
+                bodyRt.anchorMin = Vector2.zero;
+                bodyRt.anchorMax = Vector2.one;
+                bodyRt.offsetMin = Vector2.zero;
+                bodyRt.offsetMax = Vector2.zero;
 
-            Image drBg = drawer.GetComponent<Image>();
-            drBg.sprite = ModTheme.GetSolidSprite();
-            drBg.color = ModTheme.XuanPaper;
-
-            Outline drOuter = drawer.AddComponent<Outline>();
-            drOuter.effectColor = ModTheme.BronzeOuter;
-            drOuter.effectDistance = new Vector2(2f, -2f);
-
-            // Inner gold hairline border
-            CreateThinLine(drawer.transform, layer, "TopGold", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(5f, -6f), new Vector2(-5f, -5f), ModTheme.GoldInner);
-            CreateThinLine(drawer.transform, layer, "BotGold", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(5f, 5f), new Vector2(-5f, 6f), ModTheme.GoldInner);
-            CreateThinLine(drawer.transform, layer, "LeftGold", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(5f, 5f), new Vector2(6f, -5f), ModTheme.GoldInner);
-            CreateThinLine(drawer.transform, layer, "RightGold", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-6f, 5f), new Vector2(-5f, -5f), ModTheme.GoldInner);
-
-            GameObject rowsHolder = new GameObject(MemoBodyName, typeof(RectTransform));
-            rowsHolder.layer = layer;
-            rowsHolder.transform.SetParent(drawer.transform, false);
-            RectTransform rowsRt = rowsHolder.GetComponent<RectTransform>();
-            rowsRt.anchorMin = Vector2.zero;
-            rowsRt.anchorMax = Vector2.one;
-            rowsRt.offsetMin = new Vector2(12f, 10f);
-            rowsRt.offsetMax = new Vector2(-12f, -10f);
-
-            drawer.SetActive(_isDrawerExpanded);
-            return rootObj.transform;
+                tabObj.SetActive(false);
+            }
         }
 
-        private static void RefreshMemoHud(MapUI mapUi, Transform root)
+        private static void SetTabButtonRect(Transform tf, float x, float y, float w, float h)
         {
-            if (root == null || RuntimeData.Instance == null) return;
+            RectTransform rt = tf as RectTransform;
+            if (rt == null) return;
+            rt.anchoredPosition = new Vector2(x, y);
+            rt.sizeDelta = new Vector2(w, h);
+        }
+
+        private static void OnMemoTabClicked(AchievementPanelUI panel)
+        {
+            if (panel == null) return;
+
+            AudioManager.Instance.PlayEffect("音效.装备");
+
+            if (AchievementHideAllMethod != null)
+            {
+                AchievementHideAllMethod.Invoke(panel, null);
+            }
+            else
+            {
+                if (panel.TabJianghuLilian != null) panel.TabJianghuLilian.SetActive(false);
+                if (panel.TabChengjiu != null) panel.TabChengjiu.SetActive(false);
+                if (panel.TabWuxue != null) panel.TabWuxue.SetActive(false);
+            }
+
+            Transform memoPanel = panel.transform.FindChild(MemoTabPanelName);
+            if (memoPanel != null)
+            {
+                RefreshMemoTabContent(panel, memoPanel);
+                memoPanel.gameObject.SetActive(true);
+            }
+        }
+
+        private static MemoEntry[] BuildCurrentEntries()
+        {
+            if (RuntimeData.Instance == null)
+            {
+                return new MemoEntry[0];
+            }
 
             int round = RuntimeData.Instance.Round;
             int rank = RuntimeData.Instance.Rank;
             bool mojiaClaimed = HiddenBossSkillPatches.HasClaimedGroupThisRound(BossSkillGroup.Mojia);
             bool heiyanClaimed = HiddenBossSkillPatches.HasClaimedGroupThisRound(BossSkillGroup.Heiyan);
 
-            MemoEntry[] entries = WorldMapMemoLogic.BuildEntries(
+            return WorldMapMemoLogic.BuildEntries(
                 round,
                 rank,
                 storyKey => RuntimeData.Instance.KeyValues != null && RuntimeData.Instance.KeyValues.ContainsKey(storyKey),
                 mojiaClaimed,
                 heiyanClaimed);
+        }
 
-            int actionableCount = WorldMapMemoLogic.CountActionable(entries);
+        private static void RefreshMemoTabButtonLabel(AchievementPanelUI panel)
+        {
+            Transform buttonsTf = panel.transform.FindChild("Buttons");
+            if (buttonsTf == null) return;
 
-            // Update seal toggle label
-            Transform btnTr = root.FindChild(MemoButtonName);
-            if (btnTr != null)
-            {
-                Transform lblTr = btnTr.FindChild("Label");
-                Text txt = lblTr != null ? lblTr.GetComponent<Text>() : null;
-                if (txt != null)
-                {
-                    string arrow = _isDrawerExpanded ? "▲" : "▼";
-                    txt.text = actionableCount > 0
-                        ? string.Format("江湖备忘 [{0}] {1}", actionableCount, arrow)
-                        : string.Format("江湖备忘 {0}", arrow);
-                }
-            }
+            Transform btnTf = buttonsTf.FindChild(MemoTabButtonName);
+            if (btnTf == null) return;
 
-            Transform drawerTr = root.FindChild(MemoDrawerName);
-            if (drawerTr == null) return;
+            Transform lblTf = btnTf.FindChild("Label");
+            Text txt = lblTf != null ? lblTf.GetComponent<Text>() : null;
+            if (txt == null) return;
 
-            drawerTr.gameObject.SetActive(_isDrawerExpanded);
-            if (!_isDrawerExpanded) return;
+            MemoEntry[] entries = BuildCurrentEntries();
+            int actionable = WorldMapMemoLogic.CountActionable(entries);
+            txt.text = actionable > 0
+                ? string.Format("江湖备忘 [{0}]", actionable)
+                : "江湖备忘";
+        }
 
-            Transform bodyTr = drawerTr.FindChild(MemoBodyName);
-            if (bodyTr == null) return;
+        private static void RefreshMemoTabContent(AchievementPanelUI panel, Transform memoPanel)
+        {
+            Transform bodyTr = memoPanel.FindChild(MemoBodyName);
+            if (bodyTr == null || RuntimeData.Instance == null) return;
 
-            // Clear old dynamic children
             for (int i = bodyTr.childCount - 1; i >= 0; i--)
             {
                 UnityEngine.Object.Destroy(bodyTr.GetChild(i).gameObject);
             }
 
-            int layer = root.gameObject.layer;
-            Font uiFont = FindMapFont(mapUi);
+            MemoEntry[] entries = BuildCurrentEntries();
+            RefreshMemoTabButtonLabel(panel);
+
+            int layer = memoPanel.gameObject.layer;
+            Font uiFont = FindPanelFont(panel);
             int scaleMode = Plugin.OverrideConfig.EnableGlobalTextScale.Value
                 ? UiDisplaySettingsService.TextScaleMode
                 : UiTextScaleCalculator.ModeStandard;
 
-            int headSize = UiTextScaleCalculator.ComputeScaledFontSize(14, scaleMode, 13, 18);
-            int titleSize = UiTextScaleCalculator.ComputeScaledFontSize(14, scaleMode, 13, 18);
-            int detailSize = UiTextScaleCalculator.ComputeScaledFontSize(12, scaleMode, 11, 16);
-            int badgeSize = UiTextScaleCalculator.ComputeScaledFontSize(11, scaleMode, 11, 15);
+            int headSize = UiTextScaleCalculator.ComputeScaledFontSize(20, scaleMode, 18, 24);
+            int titleSize = UiTextScaleCalculator.ComputeScaledFontSize(17, scaleMode, 16, 21);
+            int detailSize = UiTextScaleCalculator.ComputeScaledFontSize(14, scaleMode, 13, 18);
+            int badgeSize = UiTextScaleCalculator.ComputeScaledFontSize(13, scaleMode, 12, 16);
 
-            float y = 0f;
-
-            // Section 1 header: 剧情与武道进度
-            CreateSectionHeader(bodyTr, layer, uiFont, "剧情与武道进度", headSize, ModTheme.InkTextPrimary, y);
-            y -= 26f;
+            // Left column: 剧情与武道进度 (x = 0 .. 442)
+            Transform leftCol = CreateColumnContainer(bodyTr, layer, "LeftCol", 0f, 442f);
+            float leftY = 0f;
+            CreateSectionHeader(leftCol, layer, uiFont, "剧情与武道进度", headSize, ModTheme.InkTextPrimary, leftY);
+            leftY -= 36f;
 
             for (int i = 0; i < entries.Length; i++)
             {
                 if (!entries[i].IsHiddenBossSection)
                 {
-                    CreateEntryRow(bodyTr, layer, uiFont, entries[i], titleSize, detailSize, badgeSize, y);
-                    y -= 50f;
+                    CreateEntryCard(leftCol, layer, uiFont, entries[i], titleSize, detailSize, badgeSize, leftY);
+                    leftY -= 80f;
                 }
             }
 
-            // Divider line
-            y -= 4f;
-            CreateHorizontalRule(bodyTr, layer, y);
-            y -= 10f;
+            // Subtle vertical gold divider at center (x = 460)
+            GameObject vDiv = new GameObject("VerticalDivider", typeof(RectTransform), typeof(Image));
+            vDiv.layer = layer;
+            vDiv.transform.SetParent(bodyTr, false);
+            RectTransform vRt = vDiv.GetComponent<RectTransform>();
+            vRt.anchorMin = new Vector2(0f, 0f);
+            vRt.anchorMax = new Vector2(0f, 1f);
+            vRt.pivot = new Vector2(0.5f, 0.5f);
+            vRt.anchoredPosition = new Vector2(460f, 0f);
+            vRt.sizeDelta = new Vector2(1.5f, -12f);
+            Image vImg = vDiv.GetComponent<Image>();
+            vImg.sprite = ModTheme.GetSolidSprite();
+            vImg.color = new Color(ModTheme.GoldInner.r, ModTheme.GoldInner.g, ModTheme.GoldInner.b, 0.65f);
 
-            // Section 2 header: 本周目隐藏强敌（各限1次）
-            CreateSectionHeader(bodyTr, layer, uiFont, "本周目隐藏强敌（各限1次）", headSize, ModTheme.CinnabarSeal, y);
-            y -= 26f;
+            // Right column: 本周目隐藏强敌（各限1次） + 当前周目概览 (x = 478 .. 920)
+            Transform rightCol = CreateColumnContainer(bodyTr, layer, "RightCol", 478f, 442f);
+            float rightY = 0f;
+            CreateSectionHeader(rightCol, layer, uiFont, "本周目隐藏强敌（各限1次）", headSize, ModTheme.CinnabarSeal, rightY);
+            rightY -= 36f;
 
             for (int i = 0; i < entries.Length; i++)
             {
                 if (entries[i].IsHiddenBossSection)
                 {
-                    CreateEntryRow(bodyTr, layer, uiFont, entries[i], titleSize, detailSize, badgeSize, y);
-                    y -= 50f;
+                    CreateEntryCard(rightCol, layer, uiFont, entries[i], titleSize, detailSize, badgeSize, rightY);
+                    rightY -= 80f;
                 }
             }
 
-            // Fit drawer height tightly to rendered rows
-            float totalH = Math.Abs(y) + 24f;
-            RectTransform drRt = drawerTr.GetComponent<RectTransform>();
-            if (drRt != null)
-            {
-                drRt.sizeDelta = new Vector2(360f, totalH);
-            }
+            // Current-round quick overview card at bottom-right
+            rightY -= 6f;
+            CreateHorizontalRule(rightCol, layer, rightY);
+            rightY -= 14f;
+            CreateRoundSummaryCard(rightCol, layer, uiFont, titleSize, detailSize, rightY);
+        }
+
+        private static Transform CreateColumnContainer(Transform parent, int layer, string name, float xOffset, float width)
+        {
+            GameObject col = new GameObject(name, typeof(RectTransform));
+            col.layer = layer;
+            col.transform.SetParent(parent, false);
+            RectTransform rt = col.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(xOffset, 0f);
+            rt.sizeDelta = new Vector2(width, 0f);
+            return col.transform;
         }
 
         private static void CreateSectionHeader(Transform parent, int layer, Font uiFont, string text, int fontSize, Color color, float y)
@@ -382,8 +400,8 @@ namespace JyxRemasterMod.Patches
             rt.anchorMin = new Vector2(0f, 1f);
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(2f, y);
-            rt.sizeDelta = new Vector2(-4f, 22f);
+            rt.anchoredPosition = new Vector2(4f, y);
+            rt.sizeDelta = new Vector2(-8f, 28f);
 
             Text t = go.GetComponent<Text>();
             if (uiFont != null) t.font = uiFont;
@@ -392,9 +410,11 @@ namespace JyxRemasterMod.Patches
             t.fontStyle = FontStyle.Bold;
             t.color = color;
             t.alignment = TextAnchor.MiddleLeft;
+
+            CreateHorizontalRule(parent, layer, y - 30f);
         }
 
-        private static void CreateEntryRow(
+        private static void CreateEntryCard(
             Transform parent,
             int layer,
             Font uiFont,
@@ -413,21 +433,25 @@ namespace JyxRemasterMod.Patches
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(0f, y);
-            rt.sizeDelta = new Vector2(0f, 44f);
+            rt.sizeDelta = new Vector2(0f, 70f);
 
             Image bg = row.GetComponent<Image>();
             bg.sprite = ModTheme.GetSolidSprite();
-            bg.color = ModTheme.XuanPaperSub;
+            bg.color = new Color(ModTheme.XuanPaperSub.r, ModTheme.XuanPaperSub.g, ModTheme.XuanPaperSub.b, 0.85f);
+
+            Outline cardBorder = row.AddComponent<Outline>();
+            cardBorder.effectColor = new Color(ModTheme.BronzeOuter.r, ModTheme.BronzeOuter.g, ModTheme.BronzeOuter.b, 0.35f);
+            cardBorder.effectDistance = new Vector2(1f, -1f);
 
             // Title (top-left)
             GameObject tObj = new GameObject("Title", typeof(RectTransform), typeof(Text));
             tObj.layer = layer;
             tObj.transform.SetParent(row.transform, false);
             RectTransform trt = tObj.GetComponent<RectTransform>();
-            trt.anchorMin = new Vector2(0f, 0.5f);
+            trt.anchorMin = new Vector2(0f, 0.52f);
             trt.anchorMax = new Vector2(1f, 1f);
-            trt.offsetMin = new Vector2(8f, 0f);
-            trt.offsetMax = new Vector2(-84f, -2f);
+            trt.offsetMin = new Vector2(12f, 0f);
+            trt.offsetMax = new Vector2(-102f, -4f);
 
             Text titleTxt = tObj.GetComponent<Text>();
             if (uiFont != null) titleTxt.font = uiFont;
@@ -437,7 +461,7 @@ namespace JyxRemasterMod.Patches
             titleTxt.color = ModTheme.InkTextPrimary;
             titleTxt.alignment = TextAnchor.MiddleLeft;
 
-            // Status Badge (top-right compact pill)
+            // Status Badge (top-right pill)
             GameObject bObj = new GameObject("Badge", typeof(RectTransform), typeof(Image));
             bObj.layer = layer;
             bObj.transform.SetParent(row.transform, false);
@@ -445,8 +469,8 @@ namespace JyxRemasterMod.Patches
             brt.anchorMin = new Vector2(1f, 1f);
             brt.anchorMax = new Vector2(1f, 1f);
             brt.pivot = new Vector2(1f, 1f);
-            brt.anchoredPosition = new Vector2(-6f, -4f);
-            brt.sizeDelta = new Vector2(74f, 18f);
+            brt.anchoredPosition = new Vector2(-10f, -8f);
+            brt.sizeDelta = new Vector2(84f, 24f);
 
             Image bImg = bObj.GetComponent<Image>();
             bImg.sprite = ModTheme.GetSolidSprite();
@@ -475,9 +499,9 @@ namespace JyxRemasterMod.Patches
             dObj.transform.SetParent(row.transform, false);
             RectTransform drt = dObj.GetComponent<RectTransform>();
             drt.anchorMin = new Vector2(0f, 0f);
-            drt.anchorMax = new Vector2(1f, 0.5f);
-            drt.offsetMin = new Vector2(8f, 2f);
-            drt.offsetMax = new Vector2(-6f, 0f);
+            drt.anchorMax = new Vector2(1f, 0.52f);
+            drt.offsetMin = new Vector2(12f, 4f);
+            drt.offsetMax = new Vector2(-10f, 0f);
 
             Text detTxt = dObj.GetComponent<Text>();
             if (uiFont != null) detTxt.font = uiFont;
@@ -485,6 +509,85 @@ namespace JyxRemasterMod.Patches
             detTxt.fontSize = detailSize;
             detTxt.color = entry.BadgeKind == MemoBadgeKind.Actionable ? ModTheme.CinnabarSeal : ModTheme.InkTextSecondary;
             detTxt.alignment = TextAnchor.MiddleLeft;
+            detTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
+        }
+
+        private static void CreateRoundSummaryCard(
+            Transform parent,
+            int layer,
+            Font uiFont,
+            int titleSize,
+            int detailSize,
+            float y)
+        {
+            GameObject card = new GameObject("RoundSummary", typeof(RectTransform), typeof(Image));
+            card.layer = layer;
+            card.transform.SetParent(parent, false);
+            RectTransform rt = card.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(0f, y);
+            rt.sizeDelta = new Vector2(0f, 118f);
+
+            Image bg = card.GetComponent<Image>();
+            bg.sprite = ModTheme.GetSolidSprite();
+            bg.color = new Color(ModTheme.XuanPaperSub.r, ModTheme.XuanPaperSub.g, ModTheme.XuanPaperSub.b, 0.72f);
+
+            Outline border = card.AddComponent<Outline>();
+            border.effectColor = new Color(ModTheme.GoldInner.r, ModTheme.GoldInner.g, ModTheme.GoldInner.b, 0.55f);
+            border.effectDistance = new Vector2(1f, -1f);
+
+            int round = RuntimeData.Instance.Round;
+            string mode = RuntimeData.Instance.GameMode ?? "normal";
+            string modeLabel = mode == "crazy" ? "炼狱" : (mode == "hard" ? "进阶" : "简单");
+            int rank = RuntimeData.Instance.Rank;
+            int[] unlockedVips = WudaoTournamentLogic.GetUnlockedVipLevels(rank);
+            string vipLabel = unlockedVips.Length > 0 ? ("VIP" + unlockedVips[0]) : "未解锁";
+            float expMult = QualityOfLifePatches.GetNgPlusExpMultiplier();
+
+            GameObject headObj = new GameObject("Title", typeof(RectTransform), typeof(Text));
+            headObj.layer = layer;
+            headObj.transform.SetParent(card.transform, false);
+            RectTransform hrt = headObj.GetComponent<RectTransform>();
+            hrt.anchorMin = new Vector2(0f, 1f);
+            hrt.anchorMax = new Vector2(1f, 1f);
+            hrt.pivot = new Vector2(0f, 1f);
+            hrt.anchoredPosition = new Vector2(12f, -8f);
+            hrt.sizeDelta = new Vector2(-24f, 26f);
+
+            Text ht = headObj.GetComponent<Text>();
+            if (uiFont != null) ht.font = uiFont;
+            ht.text = "当前周目概览";
+            ht.fontSize = titleSize;
+            ht.fontStyle = FontStyle.Bold;
+            ht.color = ModTheme.InkTextPrimary;
+            ht.alignment = TextAnchor.MiddleLeft;
+
+            GameObject bodyObj = new GameObject("Body", typeof(RectTransform), typeof(Text));
+            bodyObj.layer = layer;
+            bodyObj.transform.SetParent(card.transform, false);
+            RectTransform brt = bodyObj.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0f, 0f);
+            brt.anchorMax = new Vector2(1f, 1f);
+            brt.offsetMin = new Vector2(12f, 8f);
+            brt.offsetMax = new Vector2(-12f, -36f);
+
+            Text bt = bodyObj.GetComponent<Text>();
+            if (uiFont != null) bt.font = uiFont;
+            bt.fontSize = detailSize;
+            bt.color = ModTheme.InkTextSecondary;
+            bt.alignment = TextAnchor.UpperLeft;
+            bt.lineSpacing = 1.25f;
+            bt.text = string.Format(
+                "周目进度：第 {0} 周目（{1}模式）　周回经验倍率：{2:0.0}x\n"
+                + "武道大会：当前排名 {3}　离线商店权限 {4}\n"
+                + "提示：点击顶部标签可随时切换「江湖历练 / 我的成就 / 武学精通」",
+                round,
+                modeLabel,
+                expMult,
+                rank > 0 ? rank.ToString() : "未入榜",
+                vipLabel);
         }
 
         private static Color GetBadgeColor(MemoBadgeKind kind)
@@ -514,39 +617,16 @@ namespace JyxRemasterMod.Patches
             img.color = ModTheme.GoldInner;
         }
 
-        private static void CreateThinLine(
-            Transform parent,
-            int layer,
-            string name,
-            Vector2 anchorMin,
-            Vector2 anchorMax,
-            Vector2 offsetMin,
-            Vector2 offsetMax,
-            Color color)
+        private static Font FindPanelFont(AchievementPanelUI panel)
         {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.layer = layer;
-            go.transform.SetParent(parent, false);
-            RectTransform rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = anchorMin;
-            rt.anchorMax = anchorMax;
-            rt.offsetMin = offsetMin;
-            rt.offsetMax = offsetMax;
-            Image img = go.GetComponent<Image>();
-            img.sprite = ModTheme.GetSolidSprite();
-            img.color = color;
-        }
-
-        private static Font FindMapFont(MapUI mapUi)
-        {
-            if (mapUi != null)
+            if (panel != null)
             {
-                if (mapUi.LocationInfoText != null)
+                if (panel.ChengjiuTextObj != null)
                 {
-                    Text t = mapUi.LocationInfoText.GetComponent<Text>();
+                    Text t = panel.ChengjiuTextObj.GetComponent<Text>();
                     if (t != null && t.font != null) return t.font;
                 }
-                Text[] all = mapUi.GetComponentsInChildren<Text>(true);
+                Text[] all = panel.GetComponentsInChildren<Text>(true);
                 for (int i = 0; i < all.Length; i++)
                 {
                     if (all[i] != null && all[i].font != null) return all[i].font;

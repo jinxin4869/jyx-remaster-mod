@@ -127,6 +127,24 @@ namespace JyxRemasterMod.Patches
                 return;
             }
 
+            // Shift vanilla "_suggest" prompt to the left half so it never collides with the step selector on the right
+            Transform suggestTf = __instance.transform.FindChild("_suggest");
+            if (suggestTf != null)
+            {
+                RectTransform srt = suggestTf as RectTransform;
+                if (srt != null)
+                {
+                    srt.anchoredPosition = new Vector2(-190f, 54f);
+                    srt.sizeDelta = new Vector2(344f, 34f);
+                }
+
+                Text st = suggestTf.GetComponent<Text>();
+                if (st != null)
+                {
+                    st.alignment = TextAnchor.MiddleLeft;
+                }
+            }
+
             Transform existing = __instance.transform.FindChild(PopupStepRowName);
             if (existing == null)
             {
@@ -143,9 +161,9 @@ namespace JyxRemasterMod.Patches
                     "每次加点",
                     StepLabels,
                     font,
-                    new Vector2(126f, 54f),
-                    88f,
-                    156f,
+                    new Vector2(218f, 54f),
+                    76f,
+                    148f,
                     delegate(int idx)
                     {
                         UiDisplaySettingsService.StatAllocStep = StepPresets[idx];
@@ -158,6 +176,14 @@ namespace JyxRemasterMod.Patches
                     out unusedBgs,
                     out unusedTxts);
                 existing = row.transform;
+            }
+            else
+            {
+                RectTransform ert = existing as RectTransform;
+                if (ert != null)
+                {
+                    ert.anchoredPosition = new Vector2(218f, 54f);
+                }
             }
 
             SyncStepRow(existing);
