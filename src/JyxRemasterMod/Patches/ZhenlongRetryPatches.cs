@@ -18,32 +18,6 @@ namespace JyxRemasterMod.Patches
     internal static class ZhenlongRetryPatches
     {
         private const string RetryButtonName = "JyxMod_ZhenlongRetryBtn";
-        private const string OneTimeRollbackKey = "mod_zl_rollback_once_v0949";
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(GlobalData), nameof(GlobalData.Load))]
-        private static void OneTimeRollbackFloorPostfix()
-        {
-            if (GlobalData.GetParam(OneTimeRollbackKey) > 0)
-            {
-                return;
-            }
-
-            GlobalData.SetParam(OneTimeRollbackKey, 1);
-            int cur = GlobalData.ZhenlongqijuLevel;
-            if (cur > 0)
-            {
-                GlobalData.ZhenlongqijuLevel = cur - 1;
-                if (Plugin.Log != null)
-                {
-                    Plugin.Log.LogInfo(string.Format(
-                        "[Zhenlong] One-time floor rollback applied: {0} -> {1}",
-                        cur,
-                        cur - 1));
-                }
-            }
-            GlobalData.Save();
-        }
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(BattleField), nameof(BattleField.ShowBattleResult))]
