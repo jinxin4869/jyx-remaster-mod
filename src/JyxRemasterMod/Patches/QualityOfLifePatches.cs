@@ -28,6 +28,11 @@ namespace JyxRemasterMod.Patches
         private static readonly FieldInfo ItemMenuIsItemActiveCallbackField = AccessTools.Field(typeof(ItemMenu), "_isItemActiveCallback");
         private static readonly MethodInfo ItemMenuRefreshMethod = AccessTools.Method(typeof(ItemMenu), "Refresh");
         private const string SortButtonName = "JyxMod_SortButton";
+        private const string SubFilterBarName = "JyxMod_ItemSubFilterBar";
+        private const float SubFilterBarHeight = 32f;
+        private const float SubFilterGridOffset = 38f;
+        private static readonly Dictionary<int, ItemSubFilter> SelectedSubFilters = new Dictionary<int, ItemSubFilter>();
+        private static readonly Dictionary<int, Vector2> OriginalSelectMenuOffsetMax = new Dictionary<int, Vector2>();
 
         private static bool _inRoleAddExp;
 
@@ -583,6 +588,13 @@ namespace JyxRemasterMod.Patches
             SelectMenu selectMenu = __instance.SelectMenuObj.GetComponent<SelectMenu>();
             selectMenu.Clear();
 
+            bool isBattleResult = __instance.transform.parent != null && __instance.transform.parent.name == "BattleResultPanel";
+            ItemSubFilter selectedSub = GetSelectedSubFilter((int)filter);
+            if (isBattleResult || !ItemSubFilterLogic.IsValidForTab((int)filter, selectedSub))
+            {
+                selectedSub = ItemSubFilter.All;
+            }
+
             List<KeyValuePair<ItemInstance, int>> list = new List<KeyValuePair<ItemInstance, int>>();
             foreach (KeyValuePair<ItemInstance, int> kv in items)
             {
@@ -591,11 +603,7 @@ namespace JyxRemasterMod.Patches
                     continue;
                 }
 
-                ItemType type = kv.Key.Type;
-                if ((filter != ItemFilter.Costa || type == ItemType.Costa)
-                    && (filter != ItemFilter.Miji || type == ItemType.Book || type == ItemType.SpeicalSkillBook || type == ItemType.TalentBook)
-                    && (filter != ItemFilter.Zhuangbei || type == ItemType.Weapon || type == ItemType.Armor || type == ItemType.Accessories)
-                    && (filter != ItemFilter.Special || type == ItemType.Special || type == ItemType.Upgrade || type == ItemType.Canzhang))
+                if (MatchesItemSubFilter(kv.Key, (int)filter, selectedSub))
                 {
                     list.Add(kv);
                 }
@@ -608,6 +616,7 @@ namespace JyxRemasterMod.Patches
                 sortMode));
 
             EnsureItemMenuSortButton(__instance, sortMode);
+            EnsureItemMenuSubFilterBar(__instance, (int)filter, selectedSub, isBattleResult);
 
             for (int i = 0; i < list.Count; i++)
             {
@@ -748,6 +757,232 @@ namespace JyxRemasterMod.Patches
             {
                 labelText.text = ItemSortKey.GetModeLabel(currentMode);
             }
+        }
+
+        private static ItemSubFilter GetSelectedSubFilter(int itemFilter)
+        {
+            ItemSubFilter sub;
+            if (SelectedSubFilters.TryGetValue(itemFilter, out sub))
+            {
+                return sub;
+            }
+            return ItemSubFilter.All;
+        }
+
+        private static bool MatchesItemSubFilter(ItemInstance inst, int itemFilter, ItemSubFilter subFilter)
+        {
+            if (inst == null) return false;
+            int itemType = (int)inst.Type;
+
+            bool isInternalBook = false;
+            int skillType = -1;
+            bool hasHp = false;
+            bool hasMp = false;
+            bool hasUtil = false;
+
+            if (inst.item != null && inst.item.Triggers != null)
+            {
+                for (int i = 0; i < inst.item.Triggers.Count; i++)
+                {
+                    Trigger tr = inst.item.Triggers[i];
+                    if (tr == null || string.IsNullOrEmpty(tr.Name)) continue;
+
+                    if (itemType == ItemSubFilterLogic.TypeBook)
+                    {
+                        if (string.Equals(tr.Name, "internalskill", StringComparison.OrdinalIgnoreCase))
+                        {
+                            isInternalBook = true;
+                        }
+                        else if (string.Equals(tr.Name, "skill", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(tr.ArgvsString))
+                        {
+                            string[] args = tr.ArgvsString.Split(',');
+                            if (args.Length > 0)
+                            {
+                                Skill sk = ResourceManager.Get<Skill>(args[0]);
+                                if (sk != null) skillType = sk.Type;
+                            }
+                        }
+                    }
+                    else if (itemType == ItemSubFilterLogic.TypeCosta)
+                    {
+                        if (string.Equals(tr.Name, "AddHp", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(tr.Name, "RecoverHp", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasHp = true;
+                        }
+                        else if (string.Equals(tr.Name, "AddMp", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(tr.Name, "RecoverMp", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasMp = true;
+                        }
+                        else if (string.Equals(tr.Name, "解毒", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(tr.Name, "AddBuff", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(tr.Name, "Balls", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasUtil = true;
+                        }
+                    }
+                }
+            }
+
+            return ItemSubFilterLogic.Matches(itemFilter, subFilter, itemType, isInternalBook, skillType, hasHp, hasMp, hasUtil);
+        }
+
+        private static void EnsureItemMenuSubFilterBar(ItemMenu menu, int itemFilter, ItemSubFilter selectedSub, bool isBattleResult)
+        {
+            if (menu == null) return;
+
+            Transform existing = menu.transform.FindChild(SubFilterBarName);
+            RectTransform selectRt = menu.SelectMenuObj != null ? menu.SelectMenuObj.GetComponent<RectTransform>() : null;
+            int menuId = menu.GetInstanceID();
+
+            if (selectRt != null && !OriginalSelectMenuOffsetMax.ContainsKey(menuId))
+            {
+                OriginalSelectMenuOffsetMax[menuId] = selectRt.offsetMax;
+            }
+
+            ItemSubFilterOption[] options = isBattleResult
+                ? ItemSubFilterLogic.GetOptionsForTab(ItemSubFilterLogic.FilterAll)
+                : ItemSubFilterLogic.GetOptionsForTab(itemFilter);
+
+            if (options == null || options.Length == 0)
+            {
+                if (existing != null) existing.gameObject.SetActive(false);
+                if (selectRt != null && OriginalSelectMenuOffsetMax.ContainsKey(menuId))
+                {
+                    selectRt.offsetMax = OriginalSelectMenuOffsetMax[menuId];
+                }
+                return;
+            }
+
+            if (selectRt != null && OriginalSelectMenuOffsetMax.ContainsKey(menuId))
+            {
+                Vector2 origMax = OriginalSelectMenuOffsetMax[menuId];
+                selectRt.offsetMax = new Vector2(origMax.x, origMax.y - SubFilterGridOffset);
+            }
+
+            GameObject barObj;
+            if (existing == null)
+            {
+                barObj = new GameObject(SubFilterBarName, typeof(RectTransform));
+                barObj.layer = menu.gameObject.layer;
+                barObj.transform.SetParent(menu.transform, false);
+            }
+            else
+            {
+                barObj = existing.gameObject;
+                barObj.SetActive(true);
+                for (int i = barObj.transform.childCount - 1; i >= 0; i--)
+                {
+                    UnityEngine.Object.Destroy(barObj.transform.GetChild(i).gameObject);
+                }
+            }
+
+            RectTransform barRt = barObj.GetComponent<RectTransform>();
+            if (selectRt != null && OriginalSelectMenuOffsetMax.ContainsKey(menuId))
+            {
+                barRt.anchorMin = new Vector2(selectRt.anchorMin.x, selectRt.anchorMax.y);
+                barRt.anchorMax = new Vector2(selectRt.anchorMax.x, selectRt.anchorMax.y);
+                barRt.pivot = new Vector2(0f, 1f);
+                Vector2 origMax = OriginalSelectMenuOffsetMax[menuId];
+                barRt.offsetMin = new Vector2(selectRt.offsetMin.x, origMax.y - SubFilterBarHeight);
+                barRt.offsetMax = new Vector2(origMax.x, origMax.y);
+            }
+            else
+            {
+                barRt.anchorMin = new Vector2(0.5f, 0.5f);
+                barRt.anchorMax = new Vector2(0.5f, 0.5f);
+                barRt.pivot = new Vector2(0.5f, 1f);
+                barRt.sizeDelta = new Vector2(820f, SubFilterBarHeight);
+                barRt.anchoredPosition = new Vector2(60f, 240f);
+            }
+
+            Text sample = menu.GetComponentInChildren<Text>();
+            Font font = sample != null && sample.font != null ? sample.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+            float x = 2f;
+            Color inactiveBg = new Color(0.847f, 0.792f, 0.682f, 0.96f);
+            Color inactiveBorder = new Color(0.643f, 0.580f, 0.463f, 1f);
+            Color activeBorder = new Color(0.659f, 0.557f, 0.361f, 1f);
+            Color goldBar = new Color(0.902f, 0.776f, 0.478f, 1f);
+
+            for (int i = 0; i < options.Length; i++)
+            {
+                ItemSubFilterOption opt = options[i];
+                bool isActive = opt.Filter == selectedSub;
+                float pillW = opt.Label.Length >= 4 ? 104f : (opt.Label.Length == 3 ? 84f : 72f);
+
+                GameObject pillObj = new GameObject("SubPill_" + opt.Filter, typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
+                pillObj.layer = menu.gameObject.layer;
+                pillObj.transform.SetParent(barObj.transform, false);
+
+                RectTransform prt = pillObj.GetComponent<RectTransform>();
+                prt.anchorMin = new Vector2(0f, 0.5f);
+                prt.anchorMax = new Vector2(0f, 0.5f);
+                prt.pivot = new Vector2(0f, 0.5f);
+                prt.sizeDelta = new Vector2(pillW, SubFilterBarHeight - 2f);
+                prt.anchoredPosition = new Vector2(x, 0f);
+
+                Image img = pillObj.GetComponent<Image>();
+                img.sprite = ModTheme.GetSolidSprite();
+                img.color = isActive ? ModTheme.CeladonAction : inactiveBg;
+
+                Outline outline = pillObj.GetComponent<Outline>();
+                outline.effectColor = isActive ? activeBorder : inactiveBorder;
+                outline.effectDistance = new Vector2(1f, -1f);
+
+                if (isActive)
+                {
+                    GameObject barAccent = new GameObject("Accent", typeof(RectTransform), typeof(Image));
+                    barAccent.layer = menu.gameObject.layer;
+                    barAccent.transform.SetParent(pillObj.transform, false);
+                    RectTransform art = barAccent.GetComponent<RectTransform>();
+                    art.anchorMin = new Vector2(0f, 0f);
+                    art.anchorMax = new Vector2(0f, 1f);
+                    art.pivot = new Vector2(0f, 0.5f);
+                    art.sizeDelta = new Vector2(3f, -8f);
+                    art.anchoredPosition = new Vector2(3f, 0f);
+                    Image aimg = barAccent.GetComponent<Image>();
+                    aimg.sprite = ModTheme.GetSolidSprite();
+                    aimg.color = goldBar;
+                }
+
+                GameObject lblObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+                lblObj.layer = menu.gameObject.layer;
+                lblObj.transform.SetParent(pillObj.transform, false);
+                RectTransform lrt = lblObj.GetComponent<RectTransform>();
+                lrt.anchorMin = Vector2.zero;
+                lrt.anchorMax = Vector2.one;
+                lrt.offsetMin = Vector2.zero;
+                lrt.offsetMax = Vector2.zero;
+
+                Text lbl = lblObj.GetComponent<Text>();
+                lbl.font = font;
+                lbl.fontSize = 15;
+                lbl.fontStyle = isActive ? FontStyle.Bold : FontStyle.Normal;
+                lbl.alignment = TextAnchor.MiddleCenter;
+                lbl.color = isActive ? ModTheme.IvoryText : ModTheme.InkTextPrimary;
+                lbl.text = opt.Label;
+
+                ItemSubFilter capturedSub = opt.Filter;
+                int capturedTab = itemFilter;
+                ItemMenu capturedMenu = menu;
+                Button btn = pillObj.GetComponent<Button>();
+                btn.targetGraphic = img;
+                btn.onClick.AddListener(delegate
+                {
+                    SelectedSubFilters[capturedTab] = capturedSub;
+                    AudioManager.Instance.PlayEffect("音效.装备");
+                    if (capturedMenu != null && ItemMenuRefreshMethod != null)
+                    {
+                        ItemMenuRefreshMethod.Invoke(capturedMenu, null);
+                    }
+                });
+
+                x += pillW + 8f;
+            }
+
+            barObj.transform.SetAsLastSibling();
         }
 
         private static Dictionary<ItemInstance, int> SortItemsForDisplay(Dictionary<ItemInstance, int> source)
