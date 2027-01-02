@@ -101,6 +101,7 @@ namespace JyxRemasterMod.Core
         public ConfigEntry<bool> EnableLevelBreakthrough { get; }
         public ConfigEntry<bool> EnableImpeccableRarityUi { get; }
         public ConfigEntry<bool> EnableEquipmentSixSlots { get; }
+        public ConfigEntry<bool> EnableTongfuMinigameUi { get; }
 
         public string ModRootPath { get; }
 
@@ -619,6 +620,12 @@ namespace JyxRemasterMod.Core
                 "EnableEquipmentSixSlots",
                 true,
                 "[Progression] Expand maximum random equipment affix slots (AdditionTriggers) from 4 to 6 during R11+ breakthrough.");
+
+            EnableTongfuMinigameUi = config.Bind(
+                "UI",
+                "EnableTongfuMinigameUi",
+                true,
+                "[UI] Unified World A stopwatch, segmented reward scale bar, and _tfkz unique-item checklist for 同福客栈 minigames (佟湘玉 轻功 & 白展堂 葵花点穴手).");
 
             ModRootPath = Path.Combine(gameRootPath, ModFolderName.Value);
         }
